@@ -1,23 +1,30 @@
 # TurboQuant KV engineering validation
 
-Current pinned upstream: `0f8a414b7587bc412e44611d4c9e2fea876449a6`.
+Current pinned upstream: `45451c366d4256f94fbc8845645e31a6b9155054`.
 Feature implementations remain selectable patches.
 
 ## Current revision verification
 
-All six maintained patches apply individually with their dependencies and together.
-Selector all/none round trips restore pristine tracked upstream files. Release CPU
-builds (GCC 14.2, two jobs, RPC enabled) pass `test-turbo-quant`,
-`test-quantize-fns`, `test-arg-parser`, and `test-emerald-mtp`; `llama-server`
-builds and reports revision `0f8a414`.
+All seven maintained patches apply with their dependencies and together; all 44
+valid selections apply without conflicts. Selector feature/none and all/none
+round trips restore pristine upstream. The complete Release CPU build passes
+`test-turbo-quant`, `test-quantize-fns`, `test-arg-parser`, `test-emerald-mtp`,
+`test-prism-model`, both PTQ mapping/dot tests, and `test-pq2-row-shapes`.
 
-On Radeon 890M with Mesa 25.0.7, the Release Vulkan dependency-only build passes
-16 WHT/cache-chain, 6 SET_ROWS, and 11 turbo4 FLASH_ATTN_EXT cases. Vulkan cache
-writer thresholds now exactly match the CPU reference at ±0.145560 and ±0.013963.
-Two deterministic threshold-boundary cases (I32/I64 indices) fail with the former
-shader constants and pass with the correction, without changing tolerances.
-Metal C++ host syntax checks pass; current-pin Mac shader compilation and runtime
-verification remain pending. The release workflow is regenerated from this pin.
+On AMD Radeon Graphics (RADV GFX1150), the combined Release Vulkan build passes
+10 turbo4 SET_ROWS, 20 turbo4 FLASH_ATTN_EXT, 473 Prism weight-operation, and
+49 Hadamard cases. Unsupported formats and shapes are skipped. CPU and Vulkan
+Qwen2.5-Coder-1.5B Q8_0 generation completes using `-fa on -ctk turbo4_0 -ctv turbo4_0`.
+A tiny Qwen3.5 MTP-only fixture also verifies FastMTP's mapped logits against a
+full output head for two outputs, including negative-infinity masking of omitted tokens.
+These are correctness/smoke checks; no throughput or model-quality improvement is claimed.
+
+Prism's CUDA backend compiles and links with CUDA 12.4 targeting SM75; no NVIDIA
+runtime test was available. Metal C++ device/operation files pass syntax checks,
+and attention instantiations use upstream's per-type shader libraries. Current-pin
+Mac shader compilation and runtime verification remain pending. The parent release
+workflow is regenerated from this pin, and packaging tests pass with upstream's
+separate publication workflow.
 
 The measurements and remote build results below are from upstream
 `5202104b59ada9005db079eea43882a2b7bf5802`; they do not establish performance,

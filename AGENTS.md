@@ -55,7 +55,7 @@ Interactive controls: arrows navigate, Space toggles, typing filters, Ctrl+A sel
 
 - `turboquant`: experimental CPU 2/3/4-bit KV cache and TQ3_1S/TQ4_1S weights.
 - `turboquant_vulkan`: depends on `turboquant`; accelerates turbo4 KV cache and attention with WHT rotation on Vulkan. Do not assume other TurboQuant formats have GPU support.
-- `moe_expert_cache`: optional device-resident MoE expert slices, configured in MiB with `--moe-expert-cache`; default 0 disables it. Preserve host-transfer fallback and handle entries evicted within a batch.
+- Upstream MoE expert caching uses `--moe-cache-mib` for a total MiB budget split across GPUs by layer placement; default 0 disables it. It requires a GPU and a MoE model and does not support tensor parallelism. Preserve host-transfer fallback and handle entries evicted within a batch.
 - Preserve upstream quantization type IDs when adding formats. WHT rotation must be handled consistently in quantization, attention, and test comparisons. Quantization test buffers must use the actual dot-product input type's row size.
 
 ## Verification

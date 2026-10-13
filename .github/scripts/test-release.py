@@ -21,11 +21,11 @@ class PackagingTest(unittest.TestCase):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
         self.root = Path(self.temp.name)
-        source = ROOT / 'llama.cpp/.github/workflows/release.yml'
-        target = self.root / 'llama.cpp/.github/workflows/release.yml'
+        source = ROOT / 'llama.cpp/.github/workflows/release-publish.yml'
+        target = self.root / 'llama.cpp/.github/workflows/release-publish.yml'
         target.parent.mkdir(parents=True)
         shutil.copyfile(source, target)
-        steps = yaml.safe_load(source.read_text())['jobs']['release']['steps']
+        steps = yaml.safe_load(source.read_text())['jobs']['publish']['steps']
         body = next(s for s in steps if s.get('id') == 'create_release')['with']['body']
         body = body.replace('${{ steps.tag.outputs.name }}', TAG)
         body = re.sub(r'\$\{\{ needs\.[^}]+\}\}', '2026.3.1', body)

@@ -8,7 +8,7 @@ These are routing clues, not frozen APIs. Search symbols in the current pinned s
 | --- | --- |
 | CPU quantization format / KV cache | `turboquant.patch`: type registration, quantize/dequantize and dot products, CPU attention, argument names, tests |
 | Dependent GPU implementation | `turboquant_vulkan.patch`: depends on `turboquant`; host pipeline selection, shader generation, SET_ROWS, flash attention and rotation |
-| Runtime option reaching backend state | `moe_expert_cache.patch`: common arguments/parameters → context parameters → backend cache API; fallback and eviction behavior |
+| Runtime option reaching backend state | Upstream `--moe-cache-mib`: common arguments/parameters → context parameters → `src/llama-moe-cache.*` |
 | Narrow model-graph optimization | `hauhaucs_fastmtp.patch`: draft-vocabulary trimming and `d2t` mapping back into the full logits vocabulary |
 | Shared common component, executable and server lifecycle | `emerald_mtp.patch`: common library, tool CMake/install, server integration, persistent database, C++ and opt-in Python tests |
 

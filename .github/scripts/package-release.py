@@ -13,8 +13,8 @@ def main():
     tag = os.environ['RELEASE_TAG']
     if not re.fullmatch(r'isa-[0-9]+-[0-9a-f]{7}', tag):
         raise ValueError('Invalid release identifier')
-    upstream = yaml.safe_load(Path('llama.cpp/.github/workflows/release.yml').read_text())
-    steps = {s.get('id'): s for s in upstream['jobs']['release']['steps']}
+    upstream = yaml.safe_load(Path('llama.cpp/.github/workflows/release-publish.yml').read_text())
+    steps = {s.get('id'): s for s in upstream['jobs']['publish']['steps']}
     for name in ('move_artifacts', 'package_ui'):
         script = steps[name]['run'].replace('${{ steps.tag.outputs.name }}', tag)
         if '${{' in script:

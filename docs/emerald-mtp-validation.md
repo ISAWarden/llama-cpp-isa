@@ -1,5 +1,16 @@
 # EmeraldMTP drafting validation
 
+## Current pin validation
+
+At upstream `45451c3`, the combined Release CPU build passes the database and
+argument-parser tests. The real-tokenizer importer suite passes. The server suite
+passes against a separately built pristine server at the same pin, covering greedy
+token parity, stochastic grammar, deliberate rejection, concurrent slots, prompt
+reuse, final tokens, stop strings, context shifts, cancellation, persistence failure
+and restart accounting. Qwen2.5-Coder-1.5B Q8_0 is the model used; this does not
+validate hybrid/recurrent checkpoints or establish performance improvement.
+The measurements below remain evidence for their stated earlier revisions.
+
 ## Mode selection validation (2026-09-11)
 
 Regular drafting defaults to an 8–16-token range. `--spec-emerald-mtp-n-auto` selects automatic drafting and rejects either explicit manual length flag, including default values and either argument order.

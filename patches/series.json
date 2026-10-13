@@ -1,5 +1,5 @@
 {
-  "base": "0f8a414b7587bc412e44611d4c9e2fea876449a6",
+  "base": "45451c366d4256f94fbc8845645e31a6b9155054",
   "features": [
     {
       "name": "quant_type_slots",
@@ -25,10 +25,6 @@
       "requires": [
         "turboquant"
       ]
-    },
-    {
-      "name": "moe_expert_cache",
-      "description": "Optional device-resident MoE expert slice cache (--moe-expert-cache MiB)"
     },
     {
       "name": "hauhaucs_fastmtp",

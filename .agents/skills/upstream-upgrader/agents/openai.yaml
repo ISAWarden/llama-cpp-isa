@@ -1,0 +1,3 @@
+interface:
+  display_name: "Upstream Upgrader"
+  short_description: "Upgrade upstream and validate selectable patches"

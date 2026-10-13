@@ -25,7 +25,6 @@ For scripts:
 ./configure.py --list
 ./configure.py --all
 ./configure.py --enable quant_type_slots turboquant turboquant_vulkan  # exact selection
-./configure.py --enable moe_expert_cache
 ./configure.py --none                               # back to upstream
 ```
 
@@ -51,7 +50,6 @@ For Vulkan, add `-DGGML_VULKAN=ON` when configuring CMake. The selector does not
 | `turboquant` | Experimental CPU implementations of 2/3/4-bit KV cache and TQ3_1S/TQ4_1S weight quantization | `-fa on -ctk turbo4_0 -ctv turbo4_0` |
 | `turboquant_vulkan` | Vulkan turbo4 KV storage, scalar/CM1 attention, and scaled WHT rotation; requires `turboquant` | Build with Vulkan, use `-ctk turbo4_0 -ctv turbo4_0` |
 | `turboquant_metal` | Metal turbo2/3/4 KV writes, turbo4 attention and native WHT; requires `turboquant` | Build with Metal, use `-fa on -ctk turbo4_0 -ctv turbo4_0` |
-| `moe_expert_cache` | Device-resident cache of MoE expert slices to reduce repeated host transfers | `--moe-expert-cache 1024` (MiB per participating backend; default 0 disables it) |
 | `emerald_mtp` | Persistent source-fragment speculation from imported text and verified conversations | `--spec-type emerald-mtp --spec-emerald-mtp-file ./emeraldmtp.bin` |
 | `hauhaucs_fastmtp` | HauhauCS FastMTP: Qwen3.5 MTP draft-vocabulary trimming and full-vocabulary logits mapping | `./configure.py --enable hauhaucs_fastmtp`; requires an MTP-only model with `d2t` and trimmed `output.weight` |
 
@@ -63,7 +61,7 @@ CPU TurboQuant dot products use bounded block scratch instead of allocating per 
 
 The release workflow compiles and links the affected shaders on its Apple Silicon runner as well as building the host code. For operation comparisons on a Mac, build `test-backend-ops` and run `test-backend-ops -b Metal -o SET_ROWS -p 'type_dst=turbo'` and `test-backend-ops -b Metal -o FLASH_ATTN_EXT -p 'type_K=turbo4_0'` (check `--help` for your build's filtering options).
 
-The MoE cache helps only workloads that transfer CPU-resident expert weights to a device. It needs additional device memory and is not a substitute for full expert offload. It falls back to host transfers if a cache allocation or copy cannot be used. Performance and long-context model quality require workload-specific evaluation.
+Upstream provides an experimental GPU cache for CPU-resident MoE experts: use `--cpu-moe --moe-cache-mib 1024`. The MiB budget is total across GPUs and follows layer placement / `--tensor-split`; 0 disables it. It requires a GPU and a MoE model and does not support tensor parallelism. The cache helps workloads that transfer host expert weights and needs additional device memory. Performance and model quality require workload-specific evaluation. See [the upstream implementation](https://github.com/ggml-org/llama.cpp/pull/29887) and [multi-GPU support](https://github.com/ggml-org/llama.cpp/pull/30112).
 
 ## EmeraldMTP source-fragment speculation
 

@@ -1,5 +1,5 @@
 diff --git a/common/arg.cpp b/common/arg.cpp
-index 63e342776d549b6abaf9c4aef5543a729e6dfd97..8acab27df6caff1c025197f1bdeafdf68a453d99 100644
+index 6bc4a84e20bf5318a28d336541d083fd5e70cbb3..d2e5bb78b61a953857412081c2ca98afc9ac9418 100644
 --- a/common/arg.cpp
 +++ b/common/arg.cpp
 @@ -311,9 +311,21 @@ const std::vector<ggml_type> kv_cache_types = {
@@ -33,12 +33,12 @@ index 63e342776d549b6abaf9c4aef5543a729e6dfd97..8acab27df6caff1c025197f1bdeafdf6
  }
  
 diff --git a/ggml/include/ggml-rpc.h b/ggml/include/ggml-rpc.h
-index 1f8cb7906cb2ab83e68904f76e67a5b35ffc42d8..05267f1affe7ae8a636e1ad34f09a1aebb2711d5 100644
+index 482bd3666d1c1608172ff0e677b37b5c2ec460e5..ecf0a3a6dc2552db250b8ae36be345f6b658704a 100644
 --- a/ggml/include/ggml-rpc.h
 +++ b/ggml/include/ggml-rpc.h
 @@ -8,10 +8,10 @@ extern "C" {
  
- #define RPC_PROTO_MAJOR_VERSION    7
+ #define RPC_PROTO_MAJOR_VERSION    8
  #define RPC_PROTO_MINOR_VERSION    0
 -#define RPC_PROTO_PATCH_VERSION    0
 +#define RPC_PROTO_PATCH_VERSION    1
@@ -50,7 +50,7 @@ index 1f8cb7906cb2ab83e68904f76e67a5b35ffc42d8..05267f1affe7ae8a636e1ad34f09a1ae
  
  #define GGML_RPC_MAX_SERVERS       16
 diff --git a/ggml/include/ggml.h b/ggml/include/ggml.h
-index 224bdef927ac90bfa07ee39db3247b7bac4f14ec..f60dfce349d579cec6103c1cbafaac5ebe5db43c 100644
+index 51c680c30e1a2761b1e894d71f1eae6bf1e79c9d..93578a0f5d74a5fd67c29ce108aa0d8c25921f50 100644
 --- a/ggml/include/ggml.h
 +++ b/ggml/include/ggml.h
 @@ -428,6 +428,11 @@ extern "C" {
@@ -89,7 +89,7 @@ index 224bdef927ac90bfa07ee39db3247b7bac4f14ec..f60dfce349d579cec6103c1cbafaac5e
      // custom operators
  
 diff --git a/ggml/src/CMakeLists.txt b/ggml/src/CMakeLists.txt
-index 9477320002199d1e3a6df5885efe3f8c4d1b478c..56466ce7b2425bc5f6358b87afe1b2d1c422115d 100644
+index fe001a042a6a811b570e46f304a5585558fbea1b..8b74150b38b5f1e0b51c75941773662d6a073fd1 100644
 --- a/ggml/src/CMakeLists.txt
 +++ b/ggml/src/CMakeLists.txt
 @@ -206,6 +206,7 @@ add_library(ggml-base
@@ -203,7 +203,7 @@ index 1dbbe326d0fc6a5ce8a86d237cb94901340443af..440c6202df1d05b06d8f04b379389dbc
  // Super-block quantization structures
  //
 diff --git a/ggml/src/ggml-cpu/ggml-cpu.c b/ggml/src/ggml-cpu/ggml-cpu.c
-index 8bb0ff7bc3366be957dd20aba3fbe0f50dd249d7..347c158ebcd3932c1be588fc946f789603662415 100644
+index 5428d5164e5052a1a569434ef96049ef76ab7080..6d930fc53568e3750246ddd8e6350b30d48bf626 100644
 --- a/ggml/src/ggml-cpu/ggml-cpu.c
 +++ b/ggml/src/ggml-cpu/ggml-cpu.c
 @@ -212,6 +212,20 @@ typedef pthread_t ggml_thread_t;
@@ -252,7 +252,7 @@ index 8bb0ff7bc3366be957dd20aba3fbe0f50dd249d7..347c158ebcd3932c1be588fc946f7896
      [GGML_TYPE_I32] = {
          .from_float               = (ggml_from_float_t) ggml_cpu_fp32_to_i32,
      },
-@@ -2109,6 +2141,10 @@ static void ggml_compute_forward(struct ggml_compute_params * params, struct ggm
+@@ -2105,6 +2137,10 @@ static void ggml_compute_forward(struct ggml_compute_params * params, struct ggm
              {
                  ggml_compute_forward_dsv4_hc_post(params, tensor);
              } break;
@@ -263,7 +263,7 @@ index 8bb0ff7bc3366be957dd20aba3fbe0f50dd249d7..347c158ebcd3932c1be588fc946f7896
          case GGML_OP_MAP_CUSTOM1:
              {
                  ggml_compute_forward_map_custom1(params, tensor);
-@@ -2292,6 +2328,7 @@ static int ggml_get_n_tasks(struct ggml_tensor * node, int n_threads) {
+@@ -2288,6 +2324,7 @@ static int ggml_get_n_tasks(struct ggml_tensor * node, int n_threads) {
          case GGML_OP_DSV4_HC_COMB:
          case GGML_OP_DSV4_HC_PRE:
          case GGML_OP_DSV4_HC_POST:
@@ -271,7 +271,7 @@ index 8bb0ff7bc3366be957dd20aba3fbe0f50dd249d7..347c158ebcd3932c1be588fc946f7896
              {
                  n_tasks = n_threads;
              } break;
-@@ -3824,6 +3861,81 @@ int ggml_cpu_has_dotprod(void) {
+@@ -3822,6 +3859,81 @@ int ggml_cpu_has_dotprod(void) {
  #endif
  }
  
@@ -354,7 +354,7 @@ index 8bb0ff7bc3366be957dd20aba3fbe0f50dd249d7..347c158ebcd3932c1be588fc946f7896
  #if defined(__ARM_ARCH) && defined(__ARM_FEATURE_SVE)
      return 1;
 diff --git a/ggml/src/ggml-cpu/ops.cpp b/ggml/src/ggml-cpu/ops.cpp
-index ba00a0a73ed8d3b42fc1e840d686918a05e9c327..6185d1721ad82197196fd14b436ec586215bced1 100644
+index c7e7c47a796e81cce7f674a402a476d94e5415a5..6cd1017e1370d02218999471866707bc3706053c 100644
 --- a/ggml/src/ggml-cpu/ops.cpp
 +++ b/ggml/src/ggml-cpu/ops.cpp
 @@ -12,6 +12,10 @@
@@ -392,7 +392,7 @@ index ba00a0a73ed8d3b42fc1e840d686918a05e9c327..6185d1721ad82197196fd14b436ec586
          case GGML_TYPE_IQ2_XXS:
          case GGML_TYPE_IQ2_XS:
          case GGML_TYPE_IQ3_XXS:
-@@ -5251,6 +5265,12 @@ static void ggml_compute_forward_set_rows_impl(
+@@ -5476,6 +5490,12 @@ static void ggml_compute_forward_set_rows_impl(
  
      ggml_from_float_t const from_float = ggml_get_type_traits_cpu(dst->type)->from_float;
  
@@ -405,7 +405,7 @@ index ba00a0a73ed8d3b42fc1e840d686918a05e9c327..6185d1721ad82197196fd14b436ec586
      for (int64_t i03 = 0; i03 < ne03; ++i03) {
          for (int64_t i02 = 0; i02 < ne02; ++i02) {
              for (int64_t i = ir0; i < ir1; ++i) {
-@@ -5924,6 +5944,11 @@ void ggml_compute_forward_clamp(
+@@ -6152,6 +6172,11 @@ void ggml_compute_forward_clamp(
          case GGML_TYPE_Q6_K:
          case GGML_TYPE_TQ1_0:
          case GGML_TYPE_TQ2_0:
@@ -417,7 +417,7 @@ index ba00a0a73ed8d3b42fc1e840d686918a05e9c327..6185d1721ad82197196fd14b436ec586
          case GGML_TYPE_IQ2_XXS:
          case GGML_TYPE_IQ2_XS:
          case GGML_TYPE_IQ3_XXS:
-@@ -12204,3 +12229,91 @@ void ggml_compute_forward_lightning_indexer(
+@@ -12432,3 +12457,91 @@ void ggml_compute_forward_lightning_indexer(
          }
      }
  }
@@ -522,10 +522,10 @@ index 2728b08b6c976ed864353f8eb84e2e10d309f287..5293554a22132c4d97dfc018f06eea62
  void ggml_compute_forward_map_custom2(const struct ggml_compute_params * params, struct ggml_tensor * dst);
  void ggml_compute_forward_map_custom3(const struct ggml_compute_params * params, struct ggml_tensor * dst);
 diff --git a/ggml/src/ggml-quants.c b/ggml/src/ggml-quants.c
-index 55db802c0aeb5fd85de9ed77b4c5fe3dd84b5bd1..126dda7de7765d12f455b9dd1d108e7fc869f45c 100644
+index 7750a72ce61b9ddf4aa6b63f60b07e5283147e9f..670ad27d717bfb8fc2f289269acf2d19d43721c0 100644
 --- a/ggml/src/ggml-quants.c
 +++ b/ggml/src/ggml-quants.c
-@@ -5627,6 +5627,14 @@ bool ggml_validate_row_data(enum ggml_type type, const void * data, size_t nbyte
+@@ -5628,6 +5628,14 @@ bool ggml_validate_row_data(enum ggml_type type, const void * data, size_t nbyte
          case GGML_TYPE_I64:
              // nothing to validate
              break;
@@ -575,12 +575,12 @@ index 75188f1af180e3592f3c94bc4077989fb817c359..1a2a372ee727b7f41ac93e6f3ba4a9bc
  GGML_API void iq2xs_free_impl(enum ggml_type type);
  GGML_API void iq3xs_init_impl(int grid_size);
 diff --git a/ggml/src/ggml-rpc/ggml-rpc.cpp b/ggml/src/ggml-rpc/ggml-rpc.cpp
-index c24caad77ee97d0a5a8bb666a7b6a5a59cc309db..2c4ef9b5dcb82b8e07705868897c47b86a6fd35f 100644
+index 45fa8a42d28f5acd1f887868cde203d02fd220f5..8b122117e03b0439b61894049d4313a9d99f9410 100644
 --- a/ggml/src/ggml-rpc/ggml-rpc.cpp
 +++ b/ggml/src/ggml-rpc/ggml-rpc.cpp
-@@ -2207,6 +2207,21 @@ static ggml_backend_buffer_type_t ggml_backend_rpc_device_get_buffer_type(ggml_b
+@@ -2851,6 +2851,21 @@ static ggml_backend_buffer_type_t ggml_backend_rpc_device_get_buffer_type(ggml_b
  }
-
+ 
  static bool ggml_backend_rpc_device_supports_op(ggml_backend_dev_t dev, const struct ggml_tensor * op) {
 +    // No native TurboQuant implementation/capability negotiation here. Do not
 +    // let generic type acceptance place the cache on an unsupported device.
@@ -601,12 +601,12 @@ index c24caad77ee97d0a5a8bb666a7b6a5a59cc309db..2c4ef9b5dcb82b8e07705868897c47b8
      GGML_UNUSED(op);
      //TODO: call the remote backend and cache the results
 diff --git a/ggml/src/ggml-sycl/ggml-sycl.cpp b/ggml/src/ggml-sycl/ggml-sycl.cpp
-index e599d2d8464c14887e5270d01fcff4932031a242..88012349e851c541ca51d3874b13355da1aea171 100644
+index 8557c1160ccdff17760da535488ef911e5a86b91..ce7824b23c515f5e8c0b11abe09b2d64d0f2a724 100644
 --- a/ggml/src/ggml-sycl/ggml-sycl.cpp
 +++ b/ggml/src/ggml-sycl/ggml-sycl.cpp
-@@ -6333,6 +6333,21 @@ static ggml_backend_buffer_t ggml_backend_sycl_device_buffer_from_host_ptr(ggml_
+@@ -6671,6 +6671,21 @@ static ggml_backend_buffer_t ggml_backend_sycl_device_buffer_from_host_ptr(ggml_
  }
-
+ 
  static bool do_ggml_backend_sycl_device_supports_op(ggml_backend_dev_t dev, const ggml_tensor * op) {
 +    // No native TurboQuant implementation/capability negotiation here. Do not
 +    // let generic type acceptance place the cache on an unsupported device.
@@ -626,8 +626,8 @@ index e599d2d8464c14887e5270d01fcff4932031a242..88012349e851c541ca51d3874b13355d
      ggml_backend_sycl_device_context *sycl_ctx =
          (ggml_backend_sycl_device_context *)dev->context;
      int device = sycl_ctx->device;
-@@ -6471,8 +6486,38 @@ static bool do_ggml_backend_sycl_device_supports_op(ggml_backend_dev_t dev, cons
-
+@@ -6815,8 +6830,38 @@ static bool do_ggml_backend_sycl_device_supports_op(ggml_backend_dev_t dev, cons
+ 
          case GGML_OP_SET_ROWS:
              {
 -                if (op->type == GGML_TYPE_TQ2_0 || op->type == GGML_TYPE_TQ1_0) {
@@ -1708,10 +1708,10 @@ index 0000000000000000000000000000000000000000..03d5980245a1e54e6cac777663e1d313
 +    return nrows * row_size;
 +}
 diff --git a/ggml/src/ggml.c b/ggml/src/ggml.c
-index a286083b9320acbe9654b34c1cec68930a8d39ee..5116af46da5cfb285d19cc7a54c517afb0035fb8 100644
+index ef0134ba0068cff33ca3e3b107edbabf40f48f8b..5f304166f7e3c0636c8afd3ae6f8f741132ee33f 100644
 --- a/ggml/src/ggml.c
 +++ b/ggml/src/ggml.c
-@@ -749,6 +749,46 @@ static const struct ggml_type_traits type_traits[GGML_TYPE_COUNT] = {
+@@ -760,6 +760,46 @@ static const struct ggml_type_traits type_traits[GGML_TYPE_COUNT] = {
          .is_quantized             = true,
          .from_float_ref           = (ggml_from_float_t) quantize_row_q8_1_ref,
      },
@@ -1758,7 +1758,7 @@ index a286083b9320acbe9654b34c1cec68930a8d39ee..5116af46da5cfb285d19cc7a54c517af
      [GGML_TYPE_MXFP4] = {
          .type_name                = "mxfp4",
          .blck_size                = QK_MXFP4,
-@@ -1084,6 +1124,7 @@ static const char * GGML_OP_NAME[GGML_OP_COUNT] = {
+@@ -1095,6 +1135,7 @@ static const char * GGML_OP_NAME[GGML_OP_COUNT] = {
      "DSV4_HC_COMB",
      "DSV4_HC_PRE",
      "DSV4_HC_POST",
@@ -1766,7 +1766,7 @@ index a286083b9320acbe9654b34c1cec68930a8d39ee..5116af46da5cfb285d19cc7a54c517af
  
      "UNARY",
  
-@@ -1101,7 +1142,7 @@ static const char * GGML_OP_NAME[GGML_OP_COUNT] = {
+@@ -1112,7 +1153,7 @@ static const char * GGML_OP_NAME[GGML_OP_COUNT] = {
      "GLU",
  };
  
@@ -1775,7 +1775,7 @@ index a286083b9320acbe9654b34c1cec68930a8d39ee..5116af46da5cfb285d19cc7a54c517af
  
  static const char * GGML_OP_SYMBOL[GGML_OP_COUNT] = {
      "none",
-@@ -1199,6 +1240,7 @@ static const char * GGML_OP_SYMBOL[GGML_OP_COUNT] = {
+@@ -1210,6 +1251,7 @@ static const char * GGML_OP_SYMBOL[GGML_OP_COUNT] = {
      "dsv4_hc_comb(mixes, scale, base)",
      "dsv4_hc_pre(x, weights)",
      "dsv4_hc_post(x, residual, post, comb)",
@@ -1783,7 +1783,7 @@ index a286083b9320acbe9654b34c1cec68930a8d39ee..5116af46da5cfb285d19cc7a54c517af
  
      "unary(x)",
  
-@@ -1216,7 +1258,7 @@ static const char * GGML_OP_SYMBOL[GGML_OP_COUNT] = {
+@@ -1227,7 +1269,7 @@ static const char * GGML_OP_SYMBOL[GGML_OP_COUNT] = {
      "glu(x)",
  };
  
@@ -1792,7 +1792,7 @@ index a286083b9320acbe9654b34c1cec68930a8d39ee..5116af46da5cfb285d19cc7a54c517af
  
  static_assert(GGML_OP_POOL_COUNT == 2, "GGML_OP_POOL_COUNT != 2");
  
-@@ -6361,6 +6403,41 @@ struct ggml_tensor * ggml_solve_tri(
+@@ -6382,6 +6424,41 @@ struct ggml_tensor * ggml_solve_tri(
      return result;
  }
  
@@ -1834,7 +1834,7 @@ index a286083b9320acbe9654b34c1cec68930a8d39ee..5116af46da5cfb285d19cc7a54c517af
  // ggml_gated_delta_net
  
  struct ggml_tensor * ggml_gated_delta_net(
-@@ -8095,6 +8172,11 @@ size_t ggml_quantize_chunk(
+@@ -8117,6 +8194,11 @@ size_t ggml_quantize_chunk(
          case GGML_TYPE_Q6_K:    result = quantize_q6_K   (src + start, (char *) dst + start_row * row_size, nrows, n_per_row, imatrix); break;
          case GGML_TYPE_TQ1_0:   result = quantize_tq1_0  (src + start, (char *) dst + start_row * row_size, nrows, n_per_row, imatrix); break;
          case GGML_TYPE_TQ2_0:   result = quantize_tq2_0  (src + start, (char *) dst + start_row * row_size, nrows, n_per_row, imatrix); break;
@@ -1847,10 +1847,10 @@ index a286083b9320acbe9654b34c1cec68930a8d39ee..5116af46da5cfb285d19cc7a54c517af
          case GGML_TYPE_IQ2_XS:  result = quantize_iq2_xs (src + start, (char *) dst + start_row * row_size, nrows, n_per_row, imatrix); break;
          case GGML_TYPE_IQ3_XXS: result = quantize_iq3_xxs(src + start, (char *) dst + start_row * row_size, nrows, n_per_row, imatrix); break;
 diff --git a/gguf-py/gguf/constants.py b/gguf-py/gguf/constants.py
-index 80eb60b408c4de0c54e9985dc8e624df6bea58ff..cc05a2574c9c49df47194d6f35f9a7de1a61ece0 100644
+index 8dd2ff58cbd4896003c2e8c35c787fd06732ef25..91e4927c8585fa200e91183752590d82bd5e4270 100644
 --- a/gguf-py/gguf/constants.py
 +++ b/gguf-py/gguf/constants.py
-@@ -5712,6 +5712,8 @@ class GGMLQuantizationType(IntEnum):
+@@ -6031,6 +6031,8 @@ class GGMLQuantizationType(IntEnum):
      NVFP4   = 40
      Q1_0    = 41
      Q2_0    = 42
@@ -1859,7 +1859,7 @@ index 80eb60b408c4de0c54e9985dc8e624df6bea58ff..cc05a2574c9c49df47194d6f35f9a7de
  
  
  class ExpertGatingFuncType(IntEnum):
-@@ -5768,6 +5770,8 @@ class LlamaFileType(IntEnum):
+@@ -6087,6 +6089,8 @@ class LlamaFileType(IntEnum):
      MOSTLY_NVFP4         = 39  # except 1d tensors
      MOSTLY_Q1_0          = 40  # except 1d tensors
      MOSTLY_Q2_0          = 41  # except 1d tensors
@@ -1868,7 +1868,7 @@ index 80eb60b408c4de0c54e9985dc8e624df6bea58ff..cc05a2574c9c49df47194d6f35f9a7de
  
      GUESSED              = 1024  # not specified in the model file
  
-@@ -5905,6 +5909,8 @@ GGML_QUANT_SIZES: dict[GGMLQuantizationType, tuple[int, int]] = {
+@@ -6244,6 +6248,8 @@ GGML_QUANT_SIZES: dict[GGMLQuantizationType, tuple[int, int]] = {
      GGMLQuantizationType.NVFP4:   (64, 4 + 32),
      GGMLQuantizationType.Q1_0:    (128, 2 + 16),
      GGMLQuantizationType.Q2_0:    (64, 2 + 16),
@@ -1878,10 +1878,10 @@ index 80eb60b408c4de0c54e9985dc8e624df6bea58ff..cc05a2574c9c49df47194d6f35f9a7de
  
  
 diff --git a/include/llama.h b/include/llama.h
-index 31bbf8b0d98726a4c4627ce415f0cac9395ad996..fd78ba2d34c6024075c74ebc43de2c12b707da08 100644
+index f15ca9f75d7ea17a6eeeb9af8d50a3fabb668bf5..922e4480c8784e8dd9058dfc2a4698a25c3d4a47 100644
 --- a/include/llama.h
 +++ b/include/llama.h
-@@ -157,6 +157,8 @@ extern "C" {
+@@ -158,6 +158,8 @@ extern "C" {
          LLAMA_FTYPE_MOSTLY_NVFP4         = 39, // except 1d tensors
          LLAMA_FTYPE_MOSTLY_Q1_0          = 40, // except 1d tensors
          LLAMA_FTYPE_MOSTLY_Q2_0          = 41, // except 1d tensors
@@ -1891,10 +1891,10 @@ index 31bbf8b0d98726a4c4627ce415f0cac9395ad996..fd78ba2d34c6024075c74ebc43de2c12
          LLAMA_FTYPE_GUESSED = 1024, // not specified in the model file
      };
 diff --git a/src/llama-context.cpp b/src/llama-context.cpp
-index fcd4dfb13b10ab5f46b453e48cbf4b047154c684..83b26fe207f464b3ed6d6ed7e01181895642f1cf 100644
+index 9ee64b566779ea42af3ce4d4589d170ad1923fdf..1bedbd8b55895b262274c90124ee478efeb1340c 100644
 --- a/src/llama-context.cpp
 +++ b/src/llama-context.cpp
-@@ -3788,13 +3788,18 @@ llama_context * llama_init_from_model(
+@@ -4070,13 +4070,18 @@ llama_context * llama_init_from_model(
              return nullptr;
          }
      }
@@ -1915,7 +1915,7 @@ index fcd4dfb13b10ab5f46b453e48cbf4b047154c684..83b26fe207f464b3ed6d6ed7e0118189
                  return nullptr;
              }
          }
-@@ -3803,9 +3808,11 @@ llama_context * llama_init_from_model(
+@@ -4085,9 +4090,11 @@ llama_context * llama_init_from_model(
      if (params.flash_attn_type != LLAMA_FLASH_ATTN_TYPE_DISABLED && ggml_is_quantized(params.type_v)) {
          const uint32_t blck_size = ggml_blck_size(params.type_v);
          for (uint32_t il = 0; il < model->hparams.n_layer(); ++il) {
@@ -1930,10 +1930,10 @@ index fcd4dfb13b10ab5f46b453e48cbf4b047154c684..83b26fe207f464b3ed6d6ed7e0118189
              }
          }
 diff --git a/src/llama-graph.cpp b/src/llama-graph.cpp
-index 07ca49ad09d11c42e8669869a5feedec9e6e3989..fae6ab31a21c984131a4428de21aafccd196f169 100644
+index f69fe63f8f33dfca7129a22dd099848e555c5722..b4782cd94e5e25d8b6a1cd5af227a1cd01d633f3 100644
 --- a/src/llama-graph.cpp
 +++ b/src/llama-graph.cpp
-@@ -24,6 +24,10 @@
+@@ -25,6 +25,10 @@
  #include <string>
  #include <unordered_set>
  
@@ -1944,7 +1944,7 @@ index 07ca49ad09d11c42e8669869a5feedec9e6e3989..fae6ab31a21c984131a4428de21aafcc
  // dedup helpers
  
  static ggml_tensor * build_attn_inp_kq_mask(
-@@ -2649,6 +2653,19 @@ ggml_tensor * llm_graph_context::build_attn_mha(
+@@ -2906,6 +2910,19 @@ ggml_tensor * llm_graph_context::build_attn_mha(
          ggml_flash_attn_ext_set_n_kv_max(cur, static_cast<int32_t>(n_kv_max));
          ggml_prec_set_acc(cur, GGML_PREC_F32);
  
@@ -1964,7 +1964,7 @@ index 07ca49ad09d11c42e8669869a5feedec9e6e3989..fae6ab31a21c984131a4428de21aafcc
          if (v_mla) {
  #if 0
              // v_mla can be applied as a matrix-vector multiplication with broadcasting across dimension 3 == n_tokens.
-@@ -2715,6 +2732,19 @@ ggml_tensor * llm_graph_context::build_attn_mha(
+@@ -2972,6 +2989,19 @@ ggml_tensor * llm_graph_context::build_attn_mha(
          ggml_tensor * kqv = ggml_mul_mat(ctx0, v, kq);
          cb(kqv, "kqv", il);
  
@@ -1984,10 +1984,11 @@ index 07ca49ad09d11c42e8669869a5feedec9e6e3989..fae6ab31a21c984131a4428de21aafcc
          // for MLA with the absorption optimization, we need to "decompress" from MQA back to MHA
          if (v_mla) {
              kqv = ggml_mul_mat(ctx0, v_mla, kqv);
-@@ -2896,9 +2926,35 @@ ggml_tensor * llm_graph_context::build_attn(
-     ggml_tensor * k = mctx_cur->get_k(ctx0, il);
-     ggml_tensor * v = mctx_cur->get_v(ctx0, il);
+@@ -3174,9 +3204,36 @@ ggml_tensor * llm_graph_context::build_attn(
  
+     ggml_tensor * kq_mask = inp->get_kq_mask();
+ 
++
 +    if (llama_ggml_type_is_turbo(k->type)) {
 +        if (q->ne[0] % 128 != 0) {
 +            const int64_t pad = ((q->ne[0] + 127) / 128) * 128 - q->ne[0];
@@ -2020,7 +2021,7 @@ index 07ca49ad09d11c42e8669869a5feedec9e6e3989..fae6ab31a21c984131a4428de21aafcc
      if (inp->self_v_rot) {
          cur = llama_mul_mat_hadamard(ctx0, cur, inp->self_v_rot);
      }
-@@ -2987,9 +3043,35 @@ ggml_tensor * llm_graph_context::build_attn(
+@@ -3265,9 +3322,35 @@ ggml_tensor * llm_graph_context::build_attn(
      ggml_tensor * k = mctx_cur->get_k(ctx0, il);
      ggml_tensor * v = ggml_view_4d(ctx0, k, v_cur->ne[0], k->ne[1], k->ne[2], k->ne[3], k->nb[1], k->nb[2], k->nb[3], 0);
  
@@ -2056,9 +2057,9 @@ index 07ca49ad09d11c42e8669869a5feedec9e6e3989..fae6ab31a21c984131a4428de21aafcc
      if (wo) {
          if (arch == LLM_ARCH_GLM4 || arch == LLM_ARCH_GLM4_MOE) {
              // GLM4 and GLM4_MOE seem to have numerical issues with half-precision accumulators
-@@ -3151,9 +3233,35 @@ ggml_tensor * llm_graph_context::build_attn(
-     ggml_tensor * k = mctx_cur->get_k(ctx0, il);
-     ggml_tensor * v = mctx_cur->get_v(ctx0, il);
+@@ -3437,9 +3520,35 @@ ggml_tensor * llm_graph_context::build_attn(
+     ggml_tensor * k = use_kv_cur ? k_cur : mctx_cur->get_k(ctx0, il);
+     ggml_tensor * v = use_kv_cur ? v_cur : mctx_cur->get_v(ctx0, il);
  
 +    if (llama_ggml_type_is_turbo(k->type)) {
 +        if (q->ne[0] % 128 != 0) {
@@ -2093,7 +2094,7 @@ index 07ca49ad09d11c42e8669869a5feedec9e6e3989..fae6ab31a21c984131a4428de21aafcc
          cur = llama_mul_mat_hadamard(ctx0, cur, v_rot);
      }
 diff --git a/src/llama-kv-cache.cpp b/src/llama-kv-cache.cpp
-index 332d1abe028f23b974e47d9643cdd849afcd75a0..a5ea45b4c80c35fa1459a8d2c43fec4fbbf4d06b 100644
+index d5208d034811de692a6ef1abcf7c199dac9729e2..755a3c1e31df9fb665bf6500e5b6b21002abbf3b 100644
 --- a/src/llama-kv-cache.cpp
 +++ b/src/llama-kv-cache.cpp
 @@ -14,10 +14,38 @@
@@ -2178,7 +2179,7 @@ index 332d1abe028f23b974e47d9643cdd849afcd75a0..a5ea45b4c80c35fa1459a8d2c43fec4f
          const char * dev_name = "CPU";
  
 @@ -215,9 +269,17 @@ llama_kv_cache::llama_kv_cache(
-
+ 
          if (offload) {
              auto * dev = model.dev_layer(il);
 -            buft = ggml_backend_dev_buffer_type(dev);
@@ -2196,7 +2197,7 @@ index 332d1abe028f23b974e47d9643cdd849afcd75a0..a5ea45b4c80c35fa1459a8d2c43fec4f
 +                dev_name = ggml_backend_dev_name(dev);
 +            }
          }
-
+ 
          LLAMA_LOG_DEBUG("%s: layer %3d: dev = %s\n", __func__, il, dev_name);
 @@ -230,8 +292,8 @@ llama_kv_cache::llama_kv_cache(
          const bool has_k = true;
@@ -2244,23 +2245,23 @@ index 332d1abe028f23b974e47d9643cdd849afcd75a0..a5ea45b4c80c35fa1459a8d2c43fec4f
          ctxs_bufs.emplace_back(std::move(ctx), buf);
      }
  
-@@ -321,6 +395,7 @@ llama_kv_cache::llama_kv_cache(
-         attn_rot_k =
+@@ -325,6 +399,7 @@ llama_kv_cache::llama_kv_cache(
+         bool attn_rot_k =
              !attn_rot_disable &&
              n_embd_head_k_all > 0 &&
 +            !llama_ggml_type_is_turbo(type_k) &&
              ggml_is_quantized(type_k) &&
              hparams.n_embd_head_k() % 64 == 0;
  
-@@ -334,6 +409,7 @@ llama_kv_cache::llama_kv_cache(
-         attn_rot_v =
+@@ -338,6 +413,7 @@ llama_kv_cache::llama_kv_cache(
+         const bool attn_rot_v =
              !attn_rot_disable &&
              n_embd_head_v_all > 0 &&
 +            !llama_ggml_type_is_turbo(type_v) &&
              ggml_is_quantized(type_v) &&
              hparams.n_embd_head_v() % 64 == 0;
-     }
-@@ -376,6 +452,13 @@ void llama_kv_cache::clear(bool data) {
+ 
+@@ -398,6 +474,13 @@ void llama_kv_cache::clear(bool data) {
          for (auto & [_, buf] : ctxs_bufs) {
              ggml_backend_buffer_clear(buf.get(), 0);
          }
@@ -2274,7 +2275,7 @@ index 332d1abe028f23b974e47d9643cdd849afcd75a0..a5ea45b4c80c35fa1459a8d2c43fec4f
      }
  }
  
-@@ -1271,13 +1354,21 @@ ggml_tensor * llama_kv_cache::get_k(ggml_context * ctx, int32_t il, uint32_t n_k
+@@ -1303,13 +1386,21 @@ ggml_tensor * llama_kv_cache::get_k(ggml_context * ctx, int32_t il, uint32_t n_k
      const uint64_t kv_size      = get_size();
      const uint64_t n_embd_k_gqa = k->ne[0];
  
@@ -2299,7 +2300,7 @@ index 332d1abe028f23b974e47d9643cdd849afcd75a0..a5ea45b4c80c35fa1459a8d2c43fec4f
              ggml_row_size(k->type, n_embd_k_gqa),
              ggml_row_size(k->type, n_embd_k_gqa*kv_size),
              ggml_row_size(k->type, n_embd_k_gqa*kv_size)*sinfo.s0);
-@@ -1293,14 +1384,17 @@ ggml_tensor * llama_kv_cache::get_v(ggml_context * ctx, int32_t il, uint32_t n_k
+@@ -1325,14 +1416,17 @@ ggml_tensor * llama_kv_cache::get_v(ggml_context * ctx, int32_t il, uint32_t n_k
  
      // [TAG_V_CACHE_VARIABLE]
      assert(n_embd_v_gqa >= hparams.n_embd_v_gqa(il));
@@ -2319,7 +2320,7 @@ index 332d1abe028f23b974e47d9643cdd849afcd75a0..a5ea45b4c80c35fa1459a8d2c43fec4f
                  ggml_row_size(v->type, n_embd_v_gqa),                   // v->nb[2]
                  ggml_row_size(v->type, n_embd_v_gqa*kv_size),           // v->nb[3]
                  ggml_row_size(v->type, n_embd_v_gqa*kv_size)*sinfo.s0);
-@@ -1308,8 +1402,8 @@ ggml_tensor * llama_kv_cache::get_v(ggml_context * ctx, int32_t il, uint32_t n_k
+@@ -1340,8 +1434,8 @@ ggml_tensor * llama_kv_cache::get_v(ggml_context * ctx, int32_t il, uint32_t n_k
  
      // note: v->nb[1] > v->nb[2]
      return ggml_view_4d(ctx, v,
@@ -2330,7 +2331,7 @@ index 332d1abe028f23b974e47d9643cdd849afcd75a0..a5ea45b4c80c35fa1459a8d2c43fec4f
              ggml_row_size(v->type, kv_size),                        // v->nb[2]
              ggml_row_size(v->type, kv_size*n_embd_v_gqa),           // v->nb[3]
              ggml_row_size(v->type, kv_size*n_embd_v_gqa)*sinfo.s0);
-@@ -1322,10 +1416,17 @@ ggml_tensor * llama_kv_cache::cpy_k(ggml_context * ctx, ggml_tensor * k_cur, ggm
+@@ -1354,10 +1448,17 @@ ggml_tensor * llama_kv_cache::cpy_k(ggml_context * ctx, ggml_tensor * k_cur, ggm
  
      ggml_tensor * k = layers[ikv].k;
  
@@ -2349,7 +2350,7 @@ index 332d1abe028f23b974e47d9643cdd849afcd75a0..a5ea45b4c80c35fa1459a8d2c43fec4f
      const int64_t n_embd_gqa = n_embd_head*n_head;
  
      // we can merge dims 0 and 1
-@@ -1347,7 +1448,12 @@ ggml_tensor * llama_kv_cache::cpy_k(ggml_context * ctx, ggml_tensor * k_cur, ggm
+@@ -1379,7 +1480,12 @@ ggml_tensor * llama_kv_cache::cpy_k(ggml_context * ctx, ggml_tensor * k_cur, ggm
      }
  
      // store the current K values into the cache
@@ -2363,7 +2364,7 @@ index 332d1abe028f23b974e47d9643cdd849afcd75a0..a5ea45b4c80c35fa1459a8d2c43fec4f
  }
  
  ggml_tensor * llama_kv_cache::cpy_v(ggml_context * ctx, ggml_tensor * v_cur, ggml_tensor * v_idxs, int32_t il, const slot_info & sinfo) const {
-@@ -1357,10 +1463,17 @@ ggml_tensor * llama_kv_cache::cpy_v(ggml_context * ctx, ggml_tensor * v_cur, ggm
+@@ -1389,10 +1495,17 @@ ggml_tensor * llama_kv_cache::cpy_v(ggml_context * ctx, ggml_tensor * v_cur, ggm
  
      auto * v = layers[ikv].v;
  
@@ -2382,7 +2383,7 @@ index 332d1abe028f23b974e47d9643cdd849afcd75a0..a5ea45b4c80c35fa1459a8d2c43fec4f
      const int64_t n_embd_gqa = n_embd_head*n_head;
  
      // we can merge dims 0 and 1
-@@ -1382,7 +1495,12 @@ ggml_tensor * llama_kv_cache::cpy_v(ggml_context * ctx, ggml_tensor * v_cur, ggm
+@@ -1414,7 +1527,12 @@ ggml_tensor * llama_kv_cache::cpy_v(ggml_context * ctx, ggml_tensor * v_cur, ggm
              v = ggml_reshape_2d(ctx, v, n_embd_gqa, kv_size*n_stream);
          }
  
@@ -2396,7 +2397,7 @@ index 332d1abe028f23b974e47d9643cdd849afcd75a0..a5ea45b4c80c35fa1459a8d2c43fec4f
      }
  
      if (ggml_row_size(v_cur->type, n_embd_gqa) == v_cur->nb[2]) {
-@@ -2247,11 +2365,8 @@ void llama_kv_cache::state_write_data(llama_io_write_i & io, const cell_ranges_t
+@@ -2263,11 +2381,8 @@ void llama_kv_cache::state_write_data(llama_io_write_i & io, const cell_ranges_t
      // Iterate and write all the keys first, each row is a cell
      // Get whole range at a time
      for (const auto & layer : layers) {
@@ -2409,7 +2410,7 @@ index 332d1abe028f23b974e47d9643cdd849afcd75a0..a5ea45b4c80c35fa1459a8d2c43fec4f
  
          // Write key type
          const int32_t k_type_i = (int32_t) k->type;
-@@ -2271,14 +2386,11 @@ void llama_kv_cache::state_write_data(llama_io_write_i & io, const cell_ranges_t
+@@ -2287,14 +2402,11 @@ void llama_kv_cache::state_write_data(llama_io_write_i & io, const cell_ranges_t
  
      if (!v_trans) {
          for (const auto & layer : layers) {
@@ -2425,7 +2426,7 @@ index 332d1abe028f23b974e47d9643cdd849afcd75a0..a5ea45b4c80c35fa1459a8d2c43fec4f
  
              // Write value type
              const int32_t v_type_i = (int32_t) v->type;
-@@ -2300,14 +2412,11 @@ void llama_kv_cache::state_write_data(llama_io_write_i & io, const cell_ranges_t
+@@ -2316,14 +2428,11 @@ void llama_kv_cache::state_write_data(llama_io_write_i & io, const cell_ranges_t
          const uint32_t kv_size = cells.size();
  
          for (const auto & layer : layers) {
@@ -2441,7 +2442,7 @@ index 332d1abe028f23b974e47d9643cdd849afcd75a0..a5ea45b4c80c35fa1459a8d2c43fec4f
  
              // Write value type
              const int32_t v_type_i = (int32_t) v->type;
-@@ -2553,9 +2662,8 @@ bool llama_kv_cache::state_read_data(llama_io_read_i & io, uint32_t strm, uint32
+@@ -2588,9 +2697,8 @@ bool llama_kv_cache::state_read_data(llama_io_read_i & io, uint32_t strm, uint32
      for (const auto & layer : layers) {
          const uint32_t il = layer.il;
  
@@ -2452,7 +2453,7 @@ index 332d1abe028f23b974e47d9643cdd849afcd75a0..a5ea45b4c80c35fa1459a8d2c43fec4f
  
          // Read type of key
          int32_t k_type_i_ref;
-@@ -2584,12 +2692,11 @@ bool llama_kv_cache::state_read_data(llama_io_read_i & io, uint32_t strm, uint32
+@@ -2619,12 +2727,11 @@ bool llama_kv_cache::state_read_data(llama_io_read_i & io, uint32_t strm, uint32
          for (const auto & layer : layers) {
              const uint32_t il = layer.il;
  
@@ -2466,7 +2467,7 @@ index 332d1abe028f23b974e47d9643cdd849afcd75a0..a5ea45b4c80c35fa1459a8d2c43fec4f
  
              // Read type of value
              int32_t v_type_i_ref;
-@@ -2618,12 +2725,11 @@ bool llama_kv_cache::state_read_data(llama_io_read_i & io, uint32_t strm, uint32
+@@ -2653,12 +2760,11 @@ bool llama_kv_cache::state_read_data(llama_io_read_i & io, uint32_t strm, uint32
          for (const auto & layer : layers) {
              const uint32_t il = layer.il;
  
@@ -2480,7 +2481,7 @@ index 332d1abe028f23b974e47d9643cdd849afcd75a0..a5ea45b4c80c35fa1459a8d2c43fec4f
  
              // Read type of value
              int32_t v_type_i_ref;
-@@ -2760,6 +2866,10 @@ ggml_tensor * llama_kv_cache_context::get_v(ggml_context * ctx, int32_t il) cons
+@@ -2901,6 +3007,10 @@ ggml_tensor * llama_kv_cache_context::get_v(ggml_context * ctx, int32_t il) cons
      return kv->get_v(ctx, il, n_kv, sinfos[i_cur]);
  }
  
@@ -2492,18 +2493,18 @@ index 332d1abe028f23b974e47d9643cdd849afcd75a0..a5ea45b4c80c35fa1459a8d2c43fec4f
      return kv->cpy_k(ctx, k_cur, k_idxs, il, sinfos[i_cur]);
  }
 diff --git a/src/llama-kv-cache.h b/src/llama-kv-cache.h
-index c4d8699def1216170b3d7d00ba2f8712070ebfcf..47a607e500979836fe7be77f06e3d8b6f11836c1 100644
+index 9bfb8f231fe6626df5053208b119ce525c3a7b66..2dd22a667645f45eb16841d4304025eaf2ba46a6 100644
 --- a/src/llama-kv-cache.h
 +++ b/src/llama-kv-cache.h
-@@ -178,6 +178,7 @@ public:
+@@ -182,6 +182,7 @@ public:
        llama_state_seq_flags   flags,
            slot_info_vec_t *   sinfos_out,
      const slot_info_vec_t *   sinfos_in);
 +    ggml_tensor * get_turbo_innerq_scale_inv() const { return turbo_innerq_scale_inv; }
  
-     //
-     // graph_build API
-@@ -310,6 +311,8 @@ private:
+     // undo a state_read() of seq_id (-1 for the whole cache) that another memory module failed to complete
+     void state_clear(llama_seq_id seq_id);
+@@ -317,6 +318,8 @@ private:
  
      std::vector<kv_layer> layers;
  
@@ -2512,7 +2513,7 @@ index c4d8699def1216170b3d7d00ba2f8712070ebfcf..47a607e500979836fe7be77f06e3d8b6
      // model layer id -> KV cache layer id
      std::unordered_map<int32_t, int32_t> map_layer_ids;
  
-@@ -398,6 +401,8 @@ public:
+@@ -407,6 +410,8 @@ public:
      ggml_tensor * get_k(ggml_context * ctx, int32_t il) const;
      ggml_tensor * get_v(ggml_context * ctx, int32_t il) const;
  
@@ -2522,7 +2523,7 @@ index c4d8699def1216170b3d7d00ba2f8712070ebfcf..47a607e500979836fe7be77f06e3d8b6
      // note: the heads in k_cur and v_cur should be laid out contiguously in memory
      //   - k_cur  [n_embd_head_k, n_head_k, n_tokens]
 diff --git a/src/llama-memory.h b/src/llama-memory.h
-index db825396645e61c94213ca1e94b78d71d1538d67..b13d2647fe5ce901126b8c5b7689b726c1bdea30 100644
+index b33c7aee4128fda7f602db72903ac8115d6bcf0c..4c8612da4b1aad8cfcaddafbe66e3556549273c5 100644
 --- a/src/llama-memory.h
 +++ b/src/llama-memory.h
 @@ -64,6 +64,9 @@ struct llama_memory_context_i {
@@ -2536,10 +2537,10 @@ index db825396645e61c94213ca1e94b78d71d1538d67..b13d2647fe5ce901126b8c5b7689b726
  
  using llama_memory_context_ptr = std::unique_ptr<llama_memory_context_i>;
 diff --git a/src/llama-model-loader.cpp b/src/llama-model-loader.cpp
-index 43c396f15af3475e405da8dd73e6a8010ce3d7a5..a216f20df8a23feee1b39ba9a9733a2b16e83805 100644
+index bc93c6f9e62dc81d524dc0c572d90b4e696f64fc..b172d3fead8a2fe68fceca15aa55d3209b128a1d 100644
 --- a/src/llama-model-loader.cpp
 +++ b/src/llama-model-loader.cpp
-@@ -58,6 +58,8 @@ const char * llama_ftype_name(llama_ftype ftype) {
+@@ -59,6 +59,8 @@ const char * llama_ftype_name(llama_ftype ftype) {
          case LLAMA_FTYPE_MOSTLY_Q6_K:      name = LLAMA_FTYPE_PREFIX "Q6_K"; break;
          case LLAMA_FTYPE_MOSTLY_TQ1_0:     name = LLAMA_FTYPE_PREFIX "TQ1_0 - 1.69 bpw ternary"; break;
          case LLAMA_FTYPE_MOSTLY_TQ2_0:     name = LLAMA_FTYPE_PREFIX "TQ2_0 - 2.06 bpw ternary"; break;
@@ -2548,7 +2549,7 @@ index 43c396f15af3475e405da8dd73e6a8010ce3d7a5..a216f20df8a23feee1b39ba9a9733a2b
          case LLAMA_FTYPE_MOSTLY_IQ2_XXS:   name = LLAMA_FTYPE_PREFIX "IQ2_XXS - 2.0625 bpw"; break;
          case LLAMA_FTYPE_MOSTLY_IQ2_XS:    name = LLAMA_FTYPE_PREFIX "IQ2_XS - 2.3125 bpw"; break;
          case LLAMA_FTYPE_MOSTLY_IQ2_S:     name = LLAMA_FTYPE_PREFIX "IQ2_S - 2.5 bpw"; break;
-@@ -767,6 +769,8 @@ llama_model_loader::llama_model_loader(
+@@ -768,6 +770,8 @@ llama_model_loader::llama_model_loader(
              case GGML_TYPE_Q6_K:    ftype = LLAMA_FTYPE_MOSTLY_Q6_K;    break;
              case GGML_TYPE_TQ1_0:   ftype = LLAMA_FTYPE_MOSTLY_TQ1_0;   break;
              case GGML_TYPE_TQ2_0:   ftype = LLAMA_FTYPE_MOSTLY_TQ2_0;   break;
@@ -2558,10 +2559,10 @@ index 43c396f15af3475e405da8dd73e6a8010ce3d7a5..a216f20df8a23feee1b39ba9a9733a2b
              case GGML_TYPE_IQ2_XS:  ftype = LLAMA_FTYPE_MOSTLY_IQ2_XS;  break;
              case GGML_TYPE_IQ2_S:   ftype = LLAMA_FTYPE_MOSTLY_IQ2_S;   break;
 diff --git a/src/llama-quant.cpp b/src/llama-quant.cpp
-index 34ff25db57e661ceceabc1579983ff908dbbb3ed..47b1a87ce009e412e3a34dad2415235709384056 100644
+index 9c60667963b9c2876e22059a6e99583072542194..1626a7507c5a07e96be729d9319a5f2e69d4e74a 100644
 --- a/src/llama-quant.cpp
 +++ b/src/llama-quant.cpp
-@@ -873,6 +873,8 @@ ggml_type llama_ftype_get_default_type(llama_ftype ftype) {
+@@ -912,6 +912,8 @@ ggml_type llama_ftype_get_default_type(llama_ftype ftype) {
          case LLAMA_FTYPE_MOSTLY_Q6_K:    return GGML_TYPE_Q6_K;
          case LLAMA_FTYPE_MOSTLY_TQ1_0:   return GGML_TYPE_TQ1_0;
          case LLAMA_FTYPE_MOSTLY_TQ2_0:   return GGML_TYPE_TQ2_0;
@@ -2571,10 +2572,10 @@ index 34ff25db57e661ceceabc1579983ff908dbbb3ed..47b1a87ce009e412e3a34dad24152357
          case LLAMA_FTYPE_MOSTLY_IQ2_XS:  return GGML_TYPE_IQ2_XS;
          case LLAMA_FTYPE_MOSTLY_IQ2_S:   return GGML_TYPE_IQ2_XS;
 diff --git a/tests/CMakeLists.txt b/tests/CMakeLists.txt
-index 9b3a4fcc4bbf6afc77cc8554fa14412722b887b4..4b9ec5cc960734e44237568f45b4ec888b8902bc 100644
+index 1a9bc91571516cb8577c1b747876c6dc777fb0f7..e4cacd97e768a783a38eb2ca29a8e625713a8e53 100644
 --- a/tests/CMakeLists.txt
 +++ b/tests/CMakeLists.txt
-@@ -379,3 +379,10 @@ if (TARGET gguf-model-data)
+@@ -377,3 +377,10 @@ if (TARGET gguf-model-data)
      target_link_libraries(test-export-graph-ops PRIVATE gguf-model-data)
      target_compile_definitions(test-export-graph-ops PRIVATE LLAMA_HF_FETCH)
  endif()
@@ -2586,13 +2587,13 @@ index 9b3a4fcc4bbf6afc77cc8554fa14412722b887b4..4b9ec5cc960734e44237568f45b4ec88
 +endif()
 +llama_test(test-turbo-quant)
 diff --git a/tests/test-backend-ops.cpp b/tests/test-backend-ops.cpp
-index 505112f6bea57533794a00701f7435fc452aca60..c93e51ead7e4a6dca293344ebe689b26bffed818 100644
+index 3ad705deeaf41d2bd79fdd0d6ef98ee6290fe877..388ef15aace1783cf0be27393d5a3aaaff9381ec 100644
 --- a/tests/test-backend-ops.cpp
 +++ b/tests/test-backend-ops.cpp
 @@ -20,6 +20,10 @@
  #include "ggml-backend.h"
  #include "ggml-cpp.h"
-
+ 
 +extern "C" {
 +GGML_API void turbo_cpu_fwht_inverse(float * x, int group_size);
 +}
@@ -2600,10 +2601,10 @@ index 505112f6bea57533794a00701f7435fc452aca60..c93e51ead7e4a6dca293344ebe689b26
  #include <algorithm>
  #include <atomic>
  #include <array>
-@@ -2614,6 +2618,35 @@ struct test_set_rows : public test_case {
+@@ -2622,6 +2626,35 @@ struct test_set_rows : public test_case {
      }
  };
-
+ 
 +// Exercise both sides of every reference threshold, including the four values
 +// that previously differed by 1e-6 in the Vulkan writer. Keep normal tolerances.
 +struct test_set_rows_turbo_thresholds : public test_set_rows {
@@ -2636,9 +2637,9 @@ index 505112f6bea57533794a00701f7435fc452aca60..c93e51ead7e4a6dca293344ebe689b26
  // GGML_OP_ROPE + GGML_OP_VIEW + GGML_OP_SET_ROWS
  struct test_rope_set_rows : public test_case {
      const ggml_type type;
-@@ -8973,8 +9006,79 @@ static const ggml_type other_types[] = {
+@@ -9621,8 +9654,79 @@ static const ggml_type other_types[] = {
  #endif
-
+ 
  // Test cases for evaluation: should try to cover edge cases while using small input sizes to keep the runtime low
 +// Exercise writes, query rotation, attention and inverse rotation together.
 +struct test_turbo_cache_chain : public test_case {
@@ -2714,12 +2715,12 @@ index 505112f6bea57533794a00701f7435fc452aca60..c93e51ead7e4a6dca293344ebe689b26
 +    }
 +
      std::default_random_engine rng(0);
-
+ 
      // unary ops
-@@ -10802,12 +10906,36 @@ static std::vector<std::unique_ptr<test_case>> make_test_cases_eval() {
-     test_cases.emplace_back(new test_flash_attn_ext(72, 64, 4, {1, 1}, 256, 2, true, false, 0, 0, GGML_PREC_F32, GGML_TYPE_F16, GGML_TYPE_F16));
-     test_cases.emplace_back(new test_flash_attn_ext(64, 72, 4, {1, 1}, 256, 2, true, false, 0, 0, GGML_PREC_F32, GGML_TYPE_F16, GGML_TYPE_F16));
-
+@@ -11693,12 +11797,36 @@ static std::vector<std::unique_ptr<test_case>> make_test_cases_eval() {
+     test_cases.emplace_back(new test_flash_attn_ext(65, 67, 4, {1, 1}, 17, 75, false, false, 0, 1.0f, GGML_PREC_F32, GGML_TYPE_F16, GGML_TYPE_F16));
+     test_cases.emplace_back(new test_flash_attn_ext(65, 67, 4, {1, 1}, 113, 75, false, false, 0, 1.0f, GGML_PREC_F32, GGML_TYPE_F16, GGML_TYPE_F16));
+ 
 +    test_cases.emplace_back(new test_set_rows_turbo_thresholds(GGML_TYPE_I32));
 +    test_cases.emplace_back(new test_set_rows_turbo_thresholds(GGML_TYPE_I64));
 +
@@ -2753,7 +2754,7 @@ index 505112f6bea57533794a00701f7435fc452aca60..c93e51ead7e4a6dca293344ebe689b26
      test_cases.emplace_back(new test_flash_attn_ext(128, 128, 4, {1, 1}, 96, 2, true, false, 0, 0, GGML_PREC_F32, GGML_TYPE_Q1_0, GGML_TYPE_Q1_0));
      test_cases.emplace_back(new test_flash_attn_ext(128, 64, 4, {1, 1}, 128, 2, true, false, 0, 0, GGML_PREC_F32, GGML_TYPE_Q1_0, GGML_TYPE_Q4_0));
      test_cases.emplace_back(new test_flash_attn_ext(64, 128, 4, {1, 1}, 128, 2, true, false, 0, 0, GGML_PREC_F32, GGML_TYPE_Q4_0, GGML_TYPE_Q1_0));
-@@ -11088,6 +11216,20 @@ static std::vector<std::unique_ptr<test_case>> make_test_cases_eval() {
+@@ -12004,6 +12132,20 @@ static std::vector<std::unique_ptr<test_case>> make_test_cases_eval() {
  // Test cases for performance evaluation: should be representative of real-world use cases
  static std::vector<std::unique_ptr<test_case>> make_test_cases_perf() {
      std::vector<std::unique_ptr<test_case>> test_cases;
@@ -2771,11 +2772,11 @@ index 505112f6bea57533794a00701f7435fc452aca60..c93e51ead7e4a6dca293344ebe689b26
 +        }
 +    }
 +
-
+ 
      // SWIGLU at a 27B-class FFN width, fused [gate|up] vs split operands
      // note: same bytes either way, so a backend that indexes them differently shows it here
 diff --git a/tests/test-quantize-fns.cpp b/tests/test-quantize-fns.cpp
-index 570fca89a876209994dd4c668e3ef4c45d6f77b5..a842629442d66ebc3e8c8a460e80a42ec6ab1637 100644
+index 1930a09b2c6b7e27ffc665417ae94e77c3b07bef..63ff9f5ea522159caac559ce54461b5c8e1de04c 100644
 --- a/tests/test-quantize-fns.cpp
 +++ b/tests/test-quantize-fns.cpp
 @@ -11,6 +11,16 @@
@@ -2833,7 +2834,7 @@ index 570fca89a876209994dd4c668e3ef4c45d6f77b5..a842629442d66ebc3e8c8a460e80a42e
 @@ -155,8 +177,40 @@ static int test_vec_dot_f32(bool verbose) {
      return num_failed;
  }
-
+ 
 +// Implementation agreement in the rotated domain, separate from quantization loss.
 +static int test_vec_dot_turbo_reference() {
 +    int failures = 0;
@@ -2869,9 +2870,9 @@ index 570fca89a876209994dd4c668e3ef4c45d6f77b5..a842629442d66ebc3e8c8a460e80a42e
  static int test_vec_dot_q(bool verbose) {
 -    int num_failed = 0;
 +    int num_failed = test_vec_dot_turbo_reference();
-
+ 
      const size_t test_size = 32 * 128;
-
+ 
 @@ -188,6 +242,9 @@ static int test_vec_dot_q(bool verbose) {
          if (qfns_cpu->from_float && qfns->to_float) {
              const float total_error = total_quantization_error(qfns, qfns_cpu, test_size, test_data.data());
@@ -3009,12 +3010,12 @@ index 0000000000000000000000000000000000000000..2248247f8e27b7c004bf335824c24efb
 +    return 0;
 +}
 diff --git a/tools/llama-bench/llama-bench.cpp b/tools/llama-bench/llama-bench.cpp
-index 6541bb5078633c7a8bc5295763ddd2383be9253c..d5c2c393d5d6d5891fe9d63ad91bccf28b6a3ec1 100644
+index 96ae4870ff3c7b7ac4b78a0efb75ca43d3807612..dca3f71ae0ecfa6fa87fa6de31991f4f050947e1 100644
 --- a/tools/llama-bench/llama-bench.cpp
 +++ b/tools/llama-bench/llama-bench.cpp
-@@ -491,6 +491,10 @@ static void print_usage(int /* argc */, char ** argv) {
+@@ -494,6 +494,10 @@ static void print_usage(int /* argc */, char ** argv) {
  }
-
+ 
  static ggml_type ggml_type_from_name(const std::string & s) {
 +    if (s == "turbo2_0") return GGML_TYPE_TURBO2_0;
 +    if (s == "turbo3_0") return GGML_TYPE_TURBO3_0;

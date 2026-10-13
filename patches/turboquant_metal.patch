@@ -1,11 +1,11 @@
 diff --git a/ggml/src/ggml-metal/ggml-metal-device.cpp b/ggml/src/ggml-metal/ggml-metal-device.cpp
-index dc6b695eb02ec7852cbd18344f81245205356f76..401a151b072839998d4d26e09c71b0e201640a23 100644
+index b70129de8f195e67fb7d8bba0dc1edad124ed34f..fa5cd647f6d368d32072ce974c93ce3670a8b33e 100644
 --- a/ggml/src/ggml-metal/ggml-metal-device.cpp
 +++ b/ggml/src/ggml-metal/ggml-metal-device.cpp
-@@ -1483,6 +1483,15 @@ ggml_metal_pipeline_with_params ggml_metal_library_get_pipeline_argsort_merge(gg
+@@ -1619,6 +1619,15 @@ ggml_metal_pipeline_with_params ggml_metal_library_get_pipeline_argsort_merge(gg
      return res;
  }
-
+ 
 +ggml_metal_pipeline_with_params ggml_metal_library_get_pipeline_turbo_wht(ggml_metal_library_t lib) {
 +    const char * name = "kernel_turbo_wht_f32";
 +    auto res = ggml_metal_library_get_pipeline(lib, name);
@@ -19,25 +19,25 @@ index dc6b695eb02ec7852cbd18344f81245205356f76..401a151b072839998d4d26e09c71b0e2
      char base[256];
      char name[256];
 diff --git a/ggml/src/ggml-metal/ggml-metal-device.h b/ggml/src/ggml-metal/ggml-metal-device.h
-index 1bdaecc737e2edf84329fdc52d718533601caee5..5aba02fd60ac2daf4fb1a38ca86ecc4060bc3ab3 100644
+index 4012b9d5f69bf23001369438f7af70c939e5e040..fef92c338759ec0598f9f356574400b839bae9e8 100644
 --- a/ggml/src/ggml-metal/ggml-metal-device.h
 +++ b/ggml/src/ggml-metal/ggml-metal-device.h
-@@ -145,6 +145,7 @@ struct ggml_metal_pipeline_with_params ggml_metal_library_get_pipeline_mul_mv_id
+@@ -147,6 +147,7 @@ struct ggml_metal_pipeline_with_params ggml_metal_library_get_pipeline_mul_mv_id
  struct ggml_metal_pipeline_with_params ggml_metal_library_get_pipeline_argmax            (ggml_metal_library_t lib, const struct ggml_tensor * op);
  struct ggml_metal_pipeline_with_params ggml_metal_library_get_pipeline_argsort           (ggml_metal_library_t lib, const struct ggml_tensor * op);
  struct ggml_metal_pipeline_with_params ggml_metal_library_get_pipeline_argsort_merge     (ggml_metal_library_t lib, const struct ggml_tensor * op);
 +struct ggml_metal_pipeline_with_params ggml_metal_library_get_pipeline_turbo_wht(ggml_metal_library_t lib);
  struct ggml_metal_pipeline_with_params ggml_metal_library_get_pipeline_fwht              (ggml_metal_library_t lib, int n, enum ggml_type tsrc);
-
+ 
  struct ggml_metal_pipeline_with_params ggml_metal_library_get_pipeline_top_k             (ggml_metal_library_t lib, const struct ggml_tensor * op);
 diff --git a/ggml/src/ggml-metal/ggml-metal-device.m b/ggml/src/ggml-metal/ggml-metal-device.m
-index 81ea7f9d7a97f10456c5427a18cb261b1315a7d9..7ebc0b85ad44aec4aba288c6938815a15d4564a5 100644
+index 13aecbdd320a3b0c6094d7248abbcc2a130517d3..2927799b3f8a661d3f1390490ec5aef2c8112448 100644
 --- a/ggml/src/ggml-metal/ggml-metal-device.m
 +++ b/ggml/src/ggml-metal/ggml-metal-device.m
-@@ -1496,12 +1496,17 @@ void ggml_metal_device_get_memory(ggml_metal_device_t dev, size_t * free, size_t
+@@ -1509,12 +1509,17 @@ void ggml_metal_device_get_memory(ggml_metal_device_t dev, size_t * free, size_t
      }
  }
-
+ 
 +static bool ggml_metal_type_is_turbo(enum ggml_type type) {
 +    return type == GGML_TYPE_TURBO2_0 || type == GGML_TYPE_TURBO3_0 || type == GGML_TYPE_TURBO4_0;
 +}
@@ -52,7 +52,7 @@ index 81ea7f9d7a97f10456c5427a18cb261b1315a7d9..7ebc0b85ad44aec4aba288c6938815a1
          op->src[0]->type == GGML_TYPE_NVFP4 ||
          op->src[0]->type == GGML_TYPE_TQ1_0) {
          return false;
-@@ -1631,6 +1636,19 @@ bool ggml_metal_device_supports_op(ggml_metal_device_t dev, const struct ggml_te
+@@ -1644,6 +1649,19 @@ bool ggml_metal_device_supports_op(ggml_metal_device_t dev, const struct ggml_te
                          return false;
                  }
              }
@@ -72,7 +72,7 @@ index 81ea7f9d7a97f10456c5427a18cb261b1315a7d9..7ebc0b85ad44aec4aba288c6938815a1
          case GGML_OP_ADD:
          case GGML_OP_SUB:
          case GGML_OP_MUL:
-@@ -1718,6 +1736,15 @@ bool ggml_metal_device_supports_op(ggml_metal_device_t dev, const struct ggml_te
+@@ -1724,6 +1742,15 @@ bool ggml_metal_device_supports_op(ggml_metal_device_t dev, const struct ggml_te
          case GGML_OP_ROLL:
              return ggml_is_contiguous(op->src[0]);
          case GGML_OP_FLASH_ATTN_EXT:
@@ -88,7 +88,7 @@ index 81ea7f9d7a97f10456c5427a18cb261b1315a7d9..7ebc0b85ad44aec4aba288c6938815a1
              // for new head sizes, add checks here
              if (op->src[0]->ne[0] != 32 &&
                  op->src[0]->ne[0] != 40 &&
-@@ -1913,10 +1940,20 @@ bool ggml_metal_device_supports_op(ggml_metal_device_t dev, const struct ggml_te
+@@ -1921,10 +1948,20 @@ bool ggml_metal_device_supports_op(ggml_metal_device_t dev, const struct ggml_te
                  };
              }
          case GGML_OP_GET_ROWS:
@@ -110,13 +110,13 @@ index 81ea7f9d7a97f10456c5427a18cb261b1315a7d9..7ebc0b85ad44aec4aba288c6938815a1
                      return op->type == GGML_TYPE_F16;
                  }
 diff --git a/ggml/src/ggml-metal/ggml-metal-impl.h b/ggml/src/ggml-metal/ggml-metal-impl.h
-index 490dd83a15693de0106ae3b78c9b7c260a451e4c..23b673cef7073b38bcfc741fe158d4aa3f47ca1d 100644
+index 4ffb5a77ddfbe61f0bc8d7ebfe93ec8cf3860550..5f9e831e768197643a599f6581e27fad9eb98a7e 100644
 --- a/ggml/src/ggml-metal/ggml-metal-impl.h
 +++ b/ggml/src/ggml-metal/ggml-metal-impl.h
-@@ -1252,6 +1252,13 @@ typedef struct {
+@@ -1268,6 +1268,13 @@ typedef struct {
      int32_t nrows;
  } ggml_metal_kargs_fwht;
-
+ 
 +typedef struct {
 +    int32_t direction;
 +    int32_t group_size;
@@ -128,10 +128,10 @@ index 490dd83a15693de0106ae3b78c9b7c260a451e4c..23b673cef7073b38bcfc741fe158d4aa
      int64_t  ne0;
      float    start;
 diff --git a/ggml/src/ggml-metal/ggml-metal-ops.cpp b/ggml/src/ggml-metal/ggml-metal-ops.cpp
-index 527892e18a9a93e71ba6248f64e23cafc65ef7ae..46bd9771094fdffb2aa4fc616656558dff96c5eb 100644
+index 115d73695a0bc86f368d0fa908fedd5597236c54..c87a7cd3e882b2fe4e350baa66a7dbbec1f53cbf 100644
 --- a/ggml/src/ggml-metal/ggml-metal-ops.cpp
 +++ b/ggml/src/ggml-metal/ggml-metal-ops.cpp
-@@ -392,6 +392,10 @@ static int ggml_metal_op_encode_impl(ggml_metal_op_t ctx, int idx) {
+@@ -396,6 +396,10 @@ static int ggml_metal_op_encode_impl(ggml_metal_op_t ctx, int idx) {
              {
                  n_fuse = ggml_metal_op_diag(ctx, idx);
              } break;
@@ -142,10 +142,10 @@ index 527892e18a9a93e71ba6248f64e23cafc65ef7ae..46bd9771094fdffb2aa4fc616656558d
          case GGML_OP_L2_NORM:
              {
                  n_fuse = ggml_metal_op_l2_norm(ctx, idx);
-@@ -2318,6 +2322,24 @@ int ggml_metal_op_pool_1d(ggml_metal_op_t ctx, int idx) {
+@@ -2332,6 +2336,24 @@ int ggml_metal_op_pool_1d(ggml_metal_op_t ctx, int idx) {
      return 1;
  }
-
+ 
 +int ggml_metal_op_turbo_wht(ggml_metal_op_t ctx, int idx) {
 +    ggml_tensor * op = ctx->node(idx);
 +    ggml_metal_kargs_turbo_wht args = {};
@@ -166,7 +166,7 @@ index 527892e18a9a93e71ba6248f64e23cafc65ef7ae..46bd9771094fdffb2aa4fc616656558d
 +
  int ggml_metal_op_fwht(ggml_metal_op_t ctx, int idx) {
      ggml_tensor * op = ctx->node(idx);
-
+ 
 diff --git a/ggml/src/ggml-metal/ggml-metal-ops.h b/ggml/src/ggml-metal/ggml-metal-ops.h
 index 583d1156bf27ef8b5fa4f3ba9615aae0f4985904..5fb78165bf8406c8d5ebed344e8827e4156fa1b3 100644
 --- a/ggml/src/ggml-metal/ggml-metal-ops.h
@@ -180,11 +180,11 @@ index 583d1156bf27ef8b5fa4f3ba9615aae0f4985904..5fb78165bf8406c8d5ebed344e8827e4
  int ggml_metal_op_mul_mat           (ggml_metal_op_t ctx, int idx);
  int ggml_metal_op_mul_mat_id        (ggml_metal_op_t ctx, int idx);
 diff --git a/ggml/src/ggml-metal/kernels/dequantize.h b/ggml/src/ggml-metal/kernels/dequantize.h
-index 0d1429d9d368255f15bd77cecc962fb90d819556..b5af4cc80da32e765cd80fdee75c614adaf38571 100644
+index 54e00faf6f0093339da820c37b8a3f0b88f56964..ce7e6f80b0353040a2da16d4867eb896d42a8670 100644
 --- a/ggml/src/ggml-metal/kernels/dequantize.h
 +++ b/ggml/src/ggml-metal/kernels/dequantize.h
-@@ -733,3 +733,40 @@ void dequantize_tq2_0(device const block_tq2_0 * xb, short il, thread type4x4 &
-
+@@ -737,3 +737,40 @@ void dequantize_tq2_0(device const block_tq2_0 * xb, short il, thread type4x4 &
+ 
      reg = (type4x4) reg_f;
  }
 +
@@ -224,15 +224,14 @@ index 0d1429d9d368255f15bd77cecc962fb90d819556..b5af4cc80da32e765cd80fdee75c614a
 +        reg[i] = turbo_centroids_4bit[idx] * norm;
 +    }
 +}
-diff --git a/ggml/src/ggml-metal/kernels/fa.metal b/ggml/src/ggml-metal/kernels/fa.metal
-index f26d493d5424405752030f727fc52858e2ac2fb7..f591917cb94e308d7b6e2950ee38bb45b6ce92cc 100644
---- a/ggml/src/ggml-metal/kernels/fa.metal
-+++ b/ggml/src/ggml-metal/kernels/fa.metal
-@@ -1061,6 +1061,11 @@ template [[host_name("kernel_flash_attn_ext_q8_0_dk320_dv256")]] kernel flash_at
+diff --git a/ggml/src/ggml-metal/kernels/fa_q8_0.metal b/ggml/src/ggml-metal/kernels/fa_q8_0.metal
+index bb29a262c1eab1f64af63bff087542cc80c83c86..5cd7f99b3e06767ef857e7b0c31d307c3b47c3de 100644
+--- a/ggml/src/ggml-metal/kernels/fa_q8_0.metal
++++ b/ggml/src/ggml-metal/kernels/fa_q8_0.metal
+@@ -49,6 +49,10 @@ template [[host_name("kernel_flash_attn_ext_q8_0_dk320_dv256")]] kernel flash_at
  template [[host_name("kernel_flash_attn_ext_q8_0_dk512_dv512")]] kernel flash_attn_ext_t kernel_flash_attn_ext<FA_TYPES,    block_q8_0, 2, dequantize_q8_0, block_q8_0, 2, dequantize_q8_0, 512, 512>;
  template [[host_name("kernel_flash_attn_ext_q8_0_dk576_dv512")]] kernel flash_attn_ext_t kernel_flash_attn_ext<FA_TYPES,    block_q8_0, 2, dequantize_q8_0, block_q8_0, 2, dequantize_q8_0, 576, 512>;
-
-+// TurboQuant attention with 128-element blocks.
+ 
 +template [[host_name("kernel_flash_attn_ext_turbo4_0_dk128_dv128")]] kernel flash_attn_ext_t kernel_flash_attn_ext<FA_TYPES,    block_turbo4_0, 8, dequantize_turbo4_0, block_turbo4_0, 8, dequantize_turbo4_0, 128, 128>;
 +template [[host_name("kernel_flash_attn_ext_turbo4_0_dk256_dv256")]] kernel flash_attn_ext_t kernel_flash_attn_ext<FA_TYPES,    block_turbo4_0, 8, dequantize_turbo4_0, block_turbo4_0, 8, dequantize_turbo4_0, 256, 256>;
 +template [[host_name("kernel_flash_attn_ext_turbo4_0_dk512_dv512")]] kernel flash_attn_ext_t kernel_flash_attn_ext<FA_TYPES,    block_turbo4_0, 8, dequantize_turbo4_0, block_turbo4_0, 8, dequantize_turbo4_0, 512, 512>;
@@ -240,11 +239,14 @@ index f26d493d5424405752030f727fc52858e2ac2fb7..f591917cb94e308d7b6e2950ee38bb45
  #undef FA_TYPES
  #undef FA_TYPES_BF
  #undef FA_TYPES_F32
-@@ -2278,6 +2283,35 @@ template [[host_name("kernel_flash_attn_ext_vec_q8_0_dk576_dv512_q4_ne2")]] kern
+diff --git a/ggml/src/ggml-metal/kernels/fa_vec_q8_0.metal b/ggml/src/ggml-metal/kernels/fa_vec_q8_0.metal
+index 7686ccc001261b8364de4582ffcc7151e6533e4f..ff12026cb4da217fc785529e807487b7ec008351 100644
+--- a/ggml/src/ggml-metal/kernels/fa_vec_q8_0.metal
++++ b/ggml/src/ggml-metal/kernels/fa_vec_q8_0.metal
+@@ -90,6 +90,34 @@ template [[host_name("kernel_flash_attn_ext_vec_q8_0_dk576_dv512_q2_ne4")]] kern
+ template [[host_name("kernel_flash_attn_ext_vec_q8_0_dk576_dv512_q4_ne2")]] kernel flash_attn_ext_vec_t kernel_flash_attn_ext_vec<FA_TYPES,     block_q8_0, 8, dequantize_q8_0_t4, block_q8_0,  8, dequantize_q8_0_t4, 576, 512, 2, 4>;
  template [[host_name("kernel_flash_attn_ext_vec_q8_0_dk576_dv512_q4_ne4")]] kernel flash_attn_ext_vec_t kernel_flash_attn_ext_vec<FA_TYPES,     block_q8_0, 8, dequantize_q8_0_t4, block_q8_0,  8, dequantize_q8_0_t4, 576, 512, 4, 4>;
-
-
-+// TurboQuant decode and tuning variants.
+ 
 +template [[host_name("kernel_flash_attn_ext_vec_turbo4_0_dk128_dv128")]] kernel flash_attn_ext_vec_t kernel_flash_attn_ext_vec<FA_TYPES,     block_turbo4_0, 32, dequantize_turbo4_0_t4, block_turbo4_0,  32, dequantize_turbo4_0_t4, 128, 128, 1>;
 +template [[host_name("kernel_flash_attn_ext_vec_turbo4_0_dk128_dv128_q1_ne2")]] kernel flash_attn_ext_vec_t kernel_flash_attn_ext_vec<FA_TYPES,     block_turbo4_0, 32, dequantize_turbo4_0_t4, block_turbo4_0,  32, dequantize_turbo4_0_t4, 128, 128, 2, 1>;
 +template [[host_name("kernel_flash_attn_ext_vec_turbo4_0_dk128_dv128_q1_ne4")]] kernel flash_attn_ext_vec_t kernel_flash_attn_ext_vec<FA_TYPES,     block_turbo4_0, 32, dequantize_turbo4_0_t4, block_turbo4_0,  32, dequantize_turbo4_0_t4, 128, 128, 4, 1>;
@@ -275,15 +277,15 @@ index f26d493d5424405752030f727fc52858e2ac2fb7..f591917cb94e308d7b6e2950ee38bb45
 +
  #undef FA_TYPES
  #undef FA_TYPES_F32
-
+ 
 diff --git a/ggml/src/ggml-metal/kernels/quantize.metal b/ggml/src/ggml-metal/kernels/quantize.metal
-index 42ca6d74a0bdbc756331a0dda22d51ff0a281d0e..6e60bd1b001ca26cc0caa0c7798635ecb684dbcf 100644
+index 73679b9ab76f42d9fdf67bfed0a7fb7a2b234267..ed20b2ef94df596813b288e683d41c788efb83f0 100644
 --- a/ggml/src/ggml-metal/kernels/quantize.metal
 +++ b/ggml/src/ggml-metal/kernels/quantize.metal
-@@ -478,3 +478,312 @@ typedef decltype(kernel_set_rows_q<float, int64_t, QK_K, block_tq2_0, quantize_t
+@@ -488,3 +488,312 @@ typedef decltype(kernel_set_rows_q<float, int64_t, QK_K, block_tq2_0, quantize_t
  template [[host_name("kernel_set_rows_f32_i64_tq2_0")]]  kernel set_rows_qK_t kernel_set_rows_q<float, int64_t, QK_K, block_tq2_0, quantize_tq2_0>;
  template [[host_name("kernel_set_rows_f32_i32_tq2_0")]]  kernel set_rows_qK_t kernel_set_rows_q<float, int32_t, QK_K, block_tq2_0, quantize_tq2_0>;
-
+ 
 +
 +// TurboQuant cache writers ported from llama-cpp-isa-old (93f2e936).
 +constant float turbo_wht_signs1[128] = {
@@ -594,13 +596,13 @@ index 42ca6d74a0bdbc756331a0dda22d51ff0a281d0e..6e60bd1b001ca26cc0caa0c7798635ec
 +template [[host_name("kernel_set_rows_f32_i64_turbo4_0")]] kernel set_rows_turbo4_t kernel_set_rows_turbo4<int64_t>;
 +template [[host_name("kernel_set_rows_f32_i32_turbo4_0")]] kernel set_rows_turbo4_t kernel_set_rows_turbo4<int32_t>;
 diff --git a/tests/test-backend-ops.cpp b/tests/test-backend-ops.cpp
-index c93e51ead7e4a6dca293344ebe689b26bffed818..8f72f361540fd61f1355881f740ab6e4c58bdb27 100644
+index 388ef15aace1783cf0be27393d5a3aaaff9381ec..546cbf23f22cf68fd92c323fe05a8b076273255c 100644
 --- a/tests/test-backend-ops.cpp
 +++ b/tests/test-backend-ops.cpp
-@@ -10945,6 +10945,23 @@ static std::vector<std::unique_ptr<test_case>> make_test_cases_eval() {
+@@ -11836,6 +11836,23 @@ static std::vector<std::unique_ptr<test_case>> make_test_cases_eval() {
      test_cases.emplace_back(new test_flash_attn_ext(64, 128, 4, {1, 1}, 128, 2, true, false, 0, 0, GGML_PREC_F32, GGML_TYPE_Q4_0, GGML_TYPE_Q2_0));
      test_cases.emplace_back(new test_flash_attn_ext(128, 64, 4, {1, 1}, 64, 2, true, false, 0, 0, GGML_PREC_F32, GGML_TYPE_Q2_0, GGML_TYPE_F16));
-
+ 
 +    // Metal TurboQuant: decode/prompt dispatch variants, partial KV tiles, and
 +    // permuted multi-sequence caches. Reference quantization stays WHT-rotated.
 +    for (int64_t head : {128, 256, 512}) {
