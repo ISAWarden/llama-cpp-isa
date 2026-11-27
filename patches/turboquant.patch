@@ -601,16 +601,13 @@ index b024254590c4e5e0b798b3db29df358828f5ebf9..fbb7310dd253e4a75a22f763c88f39bf
      GGML_UNUSED(op);
      //TODO: call the remote backend and cache the results
 diff --git a/ggml/src/ggml-sycl/ggml-sycl.cpp b/ggml/src/ggml-sycl/ggml-sycl.cpp
-index 359b9ccdaacfc0e81098952f96bca0e5ac258783..b68c00c9492b0b75a5ea42f257cef7b400aa0c2f 100644
+index 359b9ccdaacfc0e81098952f96bca0e5ac258783..672e4f421cfc7ec458e89e81d509562f618b61d7 100644
 --- a/ggml/src/ggml-sycl/ggml-sycl.cpp
 +++ b/ggml/src/ggml-sycl/ggml-sycl.cpp
-@@ -7347,6 +7347,23 @@ static bool do_ggml_backend_sycl_device_supports_op(ggml_backend_dev_t dev, cons
-     if (ggml_get_src_scale(op, 0)) {
+@@ -7348,6 +7348,21 @@ static bool do_ggml_backend_sycl_device_supports_op(ggml_backend_dev_t dev, cons
          return false;
      }
-+        return false;
-+    }
-+
+ 
 +    // No native TurboQuant implementation/capability negotiation here. Do not
 +    // let generic type acceptance place the cache on an unsupported device.
 +    const auto is_turbo = [](ggml_type type) {
@@ -625,10 +622,11 @@ index 359b9ccdaacfc0e81098952f96bca0e5ac258783..b68c00c9492b0b75a5ea42f257cef7b4
 +            return false;
 +        }
 +    }
- 
++
      ggml_backend_sycl_device_context *sycl_ctx =
          (ggml_backend_sycl_device_context *)dev->context;
-@@ -7508,8 +7525,38 @@ static bool do_ggml_backend_sycl_device_supports_op(ggml_backend_dev_t dev, cons
+     int device = sycl_ctx->device;
+@@ -7508,8 +7523,38 @@ static bool do_ggml_backend_sycl_device_supports_op(ggml_backend_dev_t dev, cons
  
          case GGML_OP_SET_ROWS:
              {
