@@ -32,8 +32,25 @@ index c322b5c0fcfc5ce62b9f591685f1b8e17b2a4caa..20ee418dc059bc49976572413f7a1349
      return msg.str();
  }
  
+diff --git a/ggml/include/ggml-rpc.h b/ggml/include/ggml-rpc.h
+index 062d5004e8d478f2e7487fa4c98c0a2a966533f1..5f1444563fc478f32c9112353409aa2cd94cd3fe 100644
+--- a/ggml/include/ggml-rpc.h
++++ b/ggml/include/ggml-rpc.h
+@@ -8,10 +8,10 @@ extern "C" {
+ 
+ #define RPC_PROTO_MAJOR_VERSION    10
+ #define RPC_PROTO_MINOR_VERSION    0
+-#define RPC_PROTO_PATCH_VERSION    2
++#define RPC_PROTO_PATCH_VERSION    3
+ 
+ #ifdef  __cplusplus
+-static_assert(GGML_OP_COUNT == 101, "GGML_OP_COUNT has changed - update RPC_PROTO_PATCH_VERSION");
++static_assert(GGML_OP_COUNT == 102, "GGML_OP_COUNT has changed - update RPC_PROTO_PATCH_VERSION");
+ #endif
+ 
+ #define GGML_RPC_MAX_SERVERS       16
 diff --git a/ggml/include/ggml.h b/ggml/include/ggml.h
-index 37b2a36abf869daba0bf8dcb2ddace554f17198c..695087e67b48b2ebb0eb188ae787647e31bdc64d 100644
+index 37b2a36abf869daba0bf8dcb2ddace554f17198c..111b6fbce64491bb9fcff3e43f857709979fb272 100644
 --- a/ggml/include/ggml.h
 +++ b/ggml/include/ggml.h
 @@ -257,6 +257,11 @@ extern "C" {
@@ -48,14 +65,14 @@ index 37b2a36abf869daba0bf8dcb2ddace554f17198c..695087e67b48b2ebb0eb188ae787647e
          GGML_TYPE_Q1_0    = 41,
          GGML_TYPE_Q2_0    = 42,
          GGML_TYPE_F8_E4M3 = 43,
-@@ -415,6 +420,7 @@ extern "C" {
-         GGML_OP_DSV4_HC_PRE,
-         GGML_OP_DSV4_HC_POST,
-         GGML_OP_TOP_K_MASK,
+@@ -434,6 +439,7 @@ extern "C" {
+         GGML_OP_SLEEP,
+ 
+         GGML_OP_SIGMOID_BACK,
 +        GGML_OP_TURBO_WHT,
  
-         GGML_OP_UNARY,
- 
+         GGML_OP_COUNT,
+     };
 @@ -2560,6 +2566,14 @@ extern "C" {
              struct ggml_tensor  * residual,
              struct ggml_tensor  * post,
@@ -1693,7 +1710,7 @@ index 0000000000000000000000000000000000000000..03d5980245a1e54e6cac777663e1d313
 +    return nrows * row_size;
 +}
 diff --git a/ggml/src/ggml.c b/ggml/src/ggml.c
-index 912e8653acfc9eeef64e2f07bfe274d4c1323696..378cbb21d122d94eed56527ab9ab8d10be841dfb 100644
+index 912e8653acfc9eeef64e2f07bfe274d4c1323696..6b253643e1f7a3f41cd444142687c70f1b3d74aa 100644
 --- a/ggml/src/ggml.c
 +++ b/ggml/src/ggml.c
 @@ -758,6 +758,46 @@ static const struct ggml_type_traits type_traits[GGML_TYPE_COUNT] = {
@@ -1743,16 +1760,11 @@ index 912e8653acfc9eeef64e2f07bfe274d4c1323696..378cbb21d122d94eed56527ab9ab8d10
      [GGML_TYPE_MXFP4] = {
          .type_name                = "mxfp4",
          .blck_size                = QK_MXFP4,
-@@ -1099,6 +1139,7 @@ static const char * GGML_OP_NAME[GGML_OP_COUNT] = {
-     "DSV4_HC_PRE",
-     "DSV4_HC_POST",
-     "TOP_K_MASK",
-+    "TURBO_WHT",
+@@ -1118,9 +1158,10 @@ static const char * GGML_OP_NAME[GGML_OP_COUNT] = {
+     "SLEEP",
  
-     "UNARY",
- 
-@@ -1120,7 +1161,7 @@ static const char * GGML_OP_NAME[GGML_OP_COUNT] = {
      "SIGMOID_BACK",
++    "TURBO_WHT",
  };
  
 -static_assert(GGML_OP_COUNT == 101, "GGML_OP_COUNT != 101");
@@ -1760,16 +1772,11 @@ index 912e8653acfc9eeef64e2f07bfe274d4c1323696..378cbb21d122d94eed56527ab9ab8d10
  
  static const char * GGML_OP_SYMBOL[GGML_OP_COUNT] = {
      "none",
-@@ -1216,6 +1257,7 @@ static const char * GGML_OP_SYMBOL[GGML_OP_COUNT] = {
-     "dsv4_hc_pre(x, weights)",
-     "dsv4_hc_post(x, residual, post, comb)",
-     "top_k_mask(mask, top_k, score, blocks, extra)",
-+    "turbo_wht(a)",
+@@ -1235,9 +1276,10 @@ static const char * GGML_OP_SYMBOL[GGML_OP_COUNT] = {
+     "sleep(x)",
  
-     "unary(x)",
- 
-@@ -1237,7 +1279,7 @@ static const char * GGML_OP_SYMBOL[GGML_OP_COUNT] = {
      "sigmoid_back(x)",
++    "turbo_wht(a)",
  };
  
 -static_assert(GGML_OP_COUNT == 101, "GGML_OP_COUNT != 101");
