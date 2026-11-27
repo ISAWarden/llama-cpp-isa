@@ -88,6 +88,14 @@ def generate():
                               'env': {'RELEASE_TAG': '${{ inputs.tag }}'},
                               'run': 'echo "ui_version=$RELEASE_TAG" >> "$GITHUB_OUTPUT"'})
             else:
+                if name == 'ubuntu-24-sycl' and step.get('name') == 'Dependencies':
+                    # libssl-dev comes from Ubuntu. Hosted runner third-party
+                    # package feeds can fail independently of the Ubuntu mirrors.
+                    step['run'] = step['run'].replace(
+                        'sudo apt-get update',
+                        'sudo apt-get -o Dir::Etc::sourcelist=sources.list.d/ubuntu.sources '
+                        '-o Dir::Etc::sourceparts=- update',
+                    )
                 if uses.startswith('android-actions/setup-android@'):
                     # The action defaults to the retired SDK "tools" package.
                     # Command-line tools are installed by the action; NDK follows.

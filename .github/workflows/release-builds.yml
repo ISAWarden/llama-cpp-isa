@@ -1299,7 +1299,7 @@ jobs:
     - name: Dependencies
       id: depends
       run: |
-        sudo apt-get update
+        sudo apt-get -o Dir::Etc::sourcelist=sources.list.d/ubuntu.sources -o Dir::Etc::sourceparts=- update
         sudo apt-get install -y libssl-dev
     - name: ccache
       uses: ggml-org/ccache-action@v1.2.24

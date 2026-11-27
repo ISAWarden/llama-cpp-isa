@@ -80,17 +80,19 @@ jobs:
         with:
           python-version: '3.12'
       - run: python -m pip install PyYAML==6.0.2
-      - uses: actions/download-artifact@v7
+      - uses: actions/download-artifact@v8
         with:
           pattern: llama*
           path: artifact
           merge-multiple: true
-      - uses: actions/download-artifact@v7
+          skip-decompress: true
+      - uses: actions/download-artifact@v8
         with:
           pattern: cudart-*
           path: artifact
           merge-multiple: true
-      - uses: actions/download-artifact@v7
+          skip-decompress: true
+      - uses: actions/download-artifact@v8
         with:
           name: llama-ui.zip
           path: ui-dist
