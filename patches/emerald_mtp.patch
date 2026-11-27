@@ -1,8 +1,8 @@
 diff --git a/common/CMakeLists.txt b/common/CMakeLists.txt
-index 8e3c88dac9dc748bd440ba9e83b767fd53265378..7aa48ecc324cc0f75407ea65cd242fa553ab29ff 100644
+index c454f6bb3c60ea339b2f8f5ed2177056691eae2a..1f06aec49f139bf47e15cf29a7b4020bbccfd62e 100644
 --- a/common/CMakeLists.txt
 +++ b/common/CMakeLists.txt
-@@ -107,6 +107,8 @@ add_library(${TARGET}
+@@ -109,6 +109,8 @@ add_library(${TARGET}
      reasoning-budget.h
      sampling.cpp
      sampling.h
@@ -12,7 +12,7 @@ index 8e3c88dac9dc748bd440ba9e83b767fd53265378..7aa48ecc324cc0f75407ea65cd242fa5
      speculative.h
      subproc.cpp
 diff --git a/common/arg.cpp b/common/arg.cpp
-index e6d6450f4a464e29b2bf40db0165403c51171708..b6654f85e8d166b2c59fb600056fc7b07bcc3a90 100644
+index c322b5c0fcfc5ce62b9f591685f1b8e17b2a4caa..4d41034a9d111dd8c3bba2499d30c7a19a8fe618 100644
 --- a/common/arg.cpp
 +++ b/common/arg.cpp
 @@ -1,4 +1,5 @@
@@ -21,7 +21,7 @@ index e6d6450f4a464e29b2bf40db0165403c51171708..b6654f85e8d166b2c59fb600056fc7b0
  
  #include "build-info.h"
  #include "chat.h"
-@@ -891,6 +892,16 @@ static bool common_params_parse_ex(int argc, char ** argv, common_params_context
+@@ -896,6 +897,16 @@ static bool common_params_parse_ex(int argc, char ** argv, common_params_context
      // parse all CLI args now, so that -hf is available below for remote preset resolution
      parse_cli_args();
  
@@ -38,7 +38,7 @@ index e6d6450f4a464e29b2bf40db0165403c51171708..b6654f85e8d166b2c59fb600056fc7b0
      postprocess_cpu_params(params.cpuparams,       nullptr);
      postprocess_cpu_params(params.cpuparams_batch, &params.cpuparams);
  
-@@ -4336,6 +4347,40 @@ common_params_context common_params_parser_init(common_params & params, llama_ex
+@@ -4351,6 +4362,40 @@ common_params_context common_params_parser_init(common_params & params, llama_ex
              params.speculative.types.insert(params.speculative.types.end(), types.begin(), types.end());
          }
      ).set_spec().set_examples({LLAMA_EXAMPLE_SPECULATIVE, LLAMA_EXAMPLE_SERVER, LLAMA_EXAMPLE_CLI}).set_env("LLAMA_ARG_SPEC_TYPE"));
@@ -80,18 +80,18 @@ index e6d6450f4a464e29b2bf40db0165403c51171708..b6654f85e8d166b2c59fb600056fc7b0
          {"--spec-ngram-mod-n-min"}, "N",
          string_format("minimum number of ngram tokens to use for ngram-based speculative decoding (default: %d)", params.speculative.ngram_mod.n_min),
 diff --git a/common/common.h b/common/common.h
-index ab08d159166601d49e851e88277035f3872e6766..fee06af6ca2bee396ba67bcde84abc158f08d679 100644
+index 22724e81743642a35a35e7ff82ba46d7fac9cecc..478fa31afbc9adc0f3ac01feb9cab882da53c9cc 100644
 --- a/common/common.h
 +++ b/common/common.h
-@@ -185,6 +185,7 @@ enum common_speculative_type {
-     COMMON_SPECULATIVE_TYPE_NGRAM_MAP_K4V, // self-speculative decoding with n-gram keys and 4 m-gram values
+@@ -187,6 +187,7 @@ enum common_speculative_type {
+     COMMON_SPECULATIVE_TYPE_NGRAM_MAP_K4V,  // self-speculative decoding with n-gram keys and 4 m-gram values
      COMMON_SPECULATIVE_TYPE_NGRAM_MOD,
-     COMMON_SPECULATIVE_TYPE_NGRAM_CACHE,   // self-speculative decoding with 3-level n-gram cache
+     COMMON_SPECULATIVE_TYPE_NGRAM_CACHE,    // self-speculative decoding with 3-level n-gram cache
 +    COMMON_SPECULATIVE_TYPE_EMERALD_MTP,
-     COMMON_SPECULATIVE_TYPE_COUNT          // number of types, unknown type
+     COMMON_SPECULATIVE_TYPE_COUNT           // number of types, unknown type
  };
  
-@@ -376,6 +377,17 @@ struct common_params_speculative_ngram_cache {
+@@ -390,6 +391,17 @@ struct common_params_speculative_ngram_cache {
      std::string lookup_cache_dynamic; // path of dynamic ngram cache file for lookup decoding
  };
  
@@ -109,7 +109,7 @@ index ab08d159166601d49e851e88277035f3872e6766..fee06af6ca2bee396ba67bcde84abc15
  struct common_params_speculative {
      std::vector<enum common_speculative_type> types = { COMMON_SPECULATIVE_TYPE_NONE };
  
-@@ -386,6 +398,7 @@ struct common_params_speculative {
+@@ -400,6 +412,7 @@ struct common_params_speculative {
      common_params_speculative_draft draft;
  
      common_params_speculative_ngram_mod ngram_mod;
@@ -942,7 +942,7 @@ index 0000000000000000000000000000000000000000..19a62e2794118d068cb13c3b80b76c56
 +    std::unique_ptr<impl> p;
 +};
 diff --git a/common/speculative.cpp b/common/speculative.cpp
-index 4305ac6acb41472e1a7c58f1c3bb4513724a8a0e..b604ee4cd0ae7871fe8f9e8b6ab45ec1d2cdea17 100644
+index db54aef53086e233256d48e18463d519776adb4b..c317b60da820c89985e5795e357c673e5ede00e8 100644
 --- a/common/speculative.cpp
 +++ b/common/speculative.cpp
 @@ -1,4 +1,5 @@
@@ -951,14 +951,16 @@ index 4305ac6acb41472e1a7c58f1c3bb4513724a8a0e..b604ee4cd0ae7871fe8f9e8b6ab45ec1
  
  #include "common.h"
  #include "ggml.h"
-@@ -72,6 +73,7 @@ static void spec_retune(
- }
+@@ -82,7 +83,8 @@ const std::map<std::string, common_speculative_type> common_speculative_type_fro
+     {"ngram-map-k",    COMMON_SPECULATIVE_TYPE_NGRAM_MAP_K},
+     {"ngram-map-k4v",  COMMON_SPECULATIVE_TYPE_NGRAM_MAP_K4V},
+     {"ngram-mod",      COMMON_SPECULATIVE_TYPE_NGRAM_MOD},
+-    {"ngram-cache",    COMMON_SPECULATIVE_TYPE_NGRAM_CACHE}
++    {"ngram-cache",    COMMON_SPECULATIVE_TYPE_NGRAM_CACHE},
++    {"emerald-mtp",    COMMON_SPECULATIVE_TYPE_EMERALD_MTP},
+ };
  
- const std::map<std::string, common_speculative_type> common_speculative_type_from_name_map = {
-+    { "emerald-mtp", COMMON_SPECULATIVE_TYPE_EMERALD_MTP },
-     {"none",          COMMON_SPECULATIVE_TYPE_NONE},
-     {"draft-simple",  COMMON_SPECULATIVE_TYPE_DRAFT_SIMPLE},
-     {"draft-eagle3",  COMMON_SPECULATIVE_TYPE_DRAFT_EAGLE3},
+ static std::string common_speculative_get_devices_str(const std::vector<ggml_backend_dev_t> & devices) {
 @@ -204,6 +206,9 @@ struct common_speculative_impl {
  
      virtual ~common_speculative_impl() = default;
@@ -969,7 +971,7 @@ index 4305ac6acb41472e1a7c58f1c3bb4513724a8a0e..b604ee4cd0ae7871fe8f9e8b6ab45ec1
      virtual void begin(llama_seq_id seq_id, const llama_tokens & prompt) = 0;
  
      virtual bool process(const common_batch & batch) = 0;
-@@ -1931,6 +1936,50 @@ struct common_speculative_impl_draft_mtp : public common_speculative_impl {
+@@ -2455,6 +2460,50 @@ struct common_speculative_impl_draft_mtp : public common_speculative_impl {
  };
  
  // state of self-speculation (simple implementation, not ngram-map)
@@ -1020,15 +1022,15 @@ index 4305ac6acb41472e1a7c58f1c3bb4513724a8a0e..b604ee4cd0ae7871fe8f9e8b6ab45ec1
  struct common_speculative_impl_ngram_simple : public common_speculative_impl {
      common_params_speculative_ngram_map params;
  
-@@ -2410,6 +2459,7 @@ const char * common_speculative_all_types_str() {
- 
- std::string common_speculative_type_to_str(common_speculative_type type) {
-     switch (type) {
-+        case COMMON_SPECULATIVE_TYPE_EMERALD_MTP:   return "emerald-mtp";
-         case COMMON_SPECULATIVE_TYPE_NONE:          return "none";
-         case COMMON_SPECULATIVE_TYPE_DRAFT_SIMPLE:  return "draft-simple";
-         case COMMON_SPECULATIVE_TYPE_DRAFT_EAGLE3:  return "draft-eagle3";
-@@ -2518,6 +2568,9 @@ int32_t common_speculative_n_max(const common_params_speculative * spec) {
+@@ -2947,6 +2996,7 @@ std::string common_speculative_type_to_str(common_speculative_type type) {
+         case COMMON_SPECULATIVE_TYPE_NGRAM_MAP_K4V:  return "ngram-map-k4v";
+         case COMMON_SPECULATIVE_TYPE_NGRAM_MOD:      return "ngram-mod";
+         case COMMON_SPECULATIVE_TYPE_NGRAM_CACHE:    return "ngram-cache";
++        case COMMON_SPECULATIVE_TYPE_EMERALD_MTP:    return "emerald-mtp";
+         default:                                     return "unknown";
+     }
+ }
+@@ -3044,6 +3094,9 @@ int32_t common_speculative_n_max(const common_params_speculative * spec) {
              case COMMON_SPECULATIVE_TYPE_NGRAM_MAP_K4V:
                  n_max = std::max(n_max, (int32_t) spec->ngram_map_k4v.size_m);
                  break;
@@ -1038,7 +1040,7 @@ index 4305ac6acb41472e1a7c58f1c3bb4513724a8a0e..b604ee4cd0ae7871fe8f9e8b6ab45ec1
              case COMMON_SPECULATIVE_TYPE_NGRAM_MOD:
                  n_max = std::max(n_max, std::max(0, spec->ngram_mod.n_max));
                  break;
-@@ -2789,6 +2842,13 @@ common_speculative_output_limits common_speculative_get_output_limits(
+@@ -3318,6 +3371,13 @@ common_speculative_output_limits common_speculative_get_output_limits(
  // initialization of the speculative decoding system
  //
  common_speculative * common_speculative_init(common_params_speculative & params, uint32_t n_seq) {
@@ -1052,12 +1054,12 @@ index 4305ac6acb41472e1a7c58f1c3bb4513724a8a0e..b604ee4cd0ae7871fe8f9e8b6ab45ec1
      // Compute the implementations to use based on the config and their order of preference
      std::vector<common_speculative_config> configs = {}; // list of speculative configs to try
      {
-@@ -2801,10 +2861,11 @@ common_speculative * common_speculative_init(common_params_speculative & params,
+@@ -3338,10 +3398,11 @@ common_speculative * common_speculative_init(common_params_speculative & params,
          };
  
          // when adding a new type - update here the logic above
--        static_assert(COMMON_SPECULATIVE_TYPE_COUNT == 11);
-+        static_assert(COMMON_SPECULATIVE_TYPE_COUNT == 12);
+-        static_assert(COMMON_SPECULATIVE_TYPE_COUNT == 13);
++        static_assert(COMMON_SPECULATIVE_TYPE_COUNT == 14);
  
          // this list here defines the priority of the speculators
          // the one with highest priority are listed first
@@ -1065,7 +1067,7 @@ index 4305ac6acb41472e1a7c58f1c3bb4513724a8a0e..b604ee4cd0ae7871fe8f9e8b6ab45ec1
          add_config_if_enabled(COMMON_SPECULATIVE_TYPE_NGRAM_SIMPLE);
          add_config_if_enabled(COMMON_SPECULATIVE_TYPE_NGRAM_MAP_K);
          add_config_if_enabled(COMMON_SPECULATIVE_TYPE_NGRAM_MAP_K4V);
-@@ -2824,6 +2885,9 @@ common_speculative * common_speculative_init(common_params_speculative & params,
+@@ -3363,6 +3424,9 @@ common_speculative * common_speculative_init(common_params_speculative & params,
          switch (config.type) {
              case COMMON_SPECULATIVE_TYPE_NONE:
                  break;
@@ -1075,7 +1077,7 @@ index 4305ac6acb41472e1a7c58f1c3bb4513724a8a0e..b604ee4cd0ae7871fe8f9e8b6ab45ec1
              case COMMON_SPECULATIVE_TYPE_DRAFT_SIMPLE: {
                  impls.push_back(std::make_unique<common_speculative_impl_draft_simple>(config.params, n_seq));
                  break;
-@@ -2946,6 +3010,16 @@ common_speculative_draft_params & common_speculative_get_draft_params(
+@@ -3535,6 +3599,16 @@ common_speculative_draft_params & common_speculative_get_draft_params(
      return spec->dparams[seq_id];
  }
  
@@ -1093,7 +1095,7 @@ index 4305ac6acb41472e1a7c58f1c3bb4513724a8a0e..b604ee4cd0ae7871fe8f9e8b6ab45ec1
      if (spec == nullptr) {
          return;
 diff --git a/common/speculative.h b/common/speculative.h
-index 4262327cbbc29b193e4616ebcb89c62555b5a2ef..9bc2d125e2c7abd29ff5dcf42e72cdc8d450a3c8 100644
+index 949114f356096c5e54352783ad279ed3fba96819..ca3bfc3bccc7b0557830762d2d0689ee2bbf9363 100644
 --- a/common/speculative.h
 +++ b/common/speculative.h
 @@ -86,6 +86,11 @@ common_speculative_draft_params & common_speculative_get_draft_params(common_spe
@@ -1109,10 +1111,10 @@ index 4262327cbbc29b193e4616ebcb89c62555b5a2ef..9bc2d125e2c7abd29ff5dcf42e72cdc8
  bool common_speculative_process(common_speculative * spec, const common_batch & batch);
  
 diff --git a/tests/CMakeLists.txt b/tests/CMakeLists.txt
-index 2e768cb38550839b9099719909fdf06042b4ebe8..4ee836027ec4b16ba4cfe18fbfff86fe8480c068 100644
+index 46fd38d5f585170bceae9e6a648850dfdfa90fc5..2ba105a0aa3bbd5464f3dea2fd347990972f778c 100644
 --- a/tests/CMakeLists.txt
 +++ b/tests/CMakeLists.txt
-@@ -134,6 +134,12 @@ function(llama_build_and_test source)
+@@ -136,6 +136,12 @@ function(llama_build_and_test source)
      set_property(TEST ${TEST_TARGET} PROPERTY LABELS ${LLAMA_TEST_LABEL})
  endfunction()
  
@@ -1126,7 +1128,7 @@ index 2e768cb38550839b9099719909fdf06042b4ebe8..4ee836027ec4b16ba4cfe18fbfff86fe
  llama_build(test-tokenizer-0.cpp)
  
 diff --git a/tests/test-arg-parser.cpp b/tests/test-arg-parser.cpp
-index 543da2aed5d06d5089540cdaa19e915b03ed27e2..f9e227edd3aa6260907a6f6378a0b46486ac0df8 100644
+index 36624ba867a8d1576dd6eea5aafe3a36b388483c..09ae0f3545ec34ad835b83db63cdaa27f1c4508c 100644
 --- a/tests/test-arg-parser.cpp
 +++ b/tests/test-arg-parser.cpp
 @@ -180,6 +180,48 @@ static void test(void) {
@@ -1390,7 +1392,7 @@ index 0000000000000000000000000000000000000000..4ea60eec445a86953fccdc68a39360a0
 +    main()
 diff --git a/tests/test-emerald-mtp-server.py b/tests/test-emerald-mtp-server.py
 new file mode 100644
-index 0000000000000000000000000000000000000000..f3d628f0335d680efcee6733d3e527fe472a71f6
+index 0000000000000000000000000000000000000000..6dda6afbe71e00abc76ca4dce5bc05697a55aaba
 --- /dev/null
 +++ b/tests/test-emerald-mtp-server.py
 @@ -0,0 +1,293 @@
@@ -1569,7 +1571,7 @@ index 0000000000000000000000000000000000000000..f3d628f0335d680efcee6733d3e527fe
 +            for label, text in [("matching", prompt), ("unrelated", unrelated)]:
 +                results[name][label] = [completion(port, text) for _ in range(3)]
 +            # Stochastic sampling remains target-controlled; grammar must constrain every token.
-+            results[name]["grammar"] = completion(port, prompt, temperature=0.8, n_predict=8,
++            results[name]["grammar"] = completion(port, prompt, temperature=0.8, n_predict=8, ignore_eos=False,
 +                                                     grammar='root ::= "0123456789"')
 +    for name in ("ngram-mod", "emerald-mtp"):
 +        for label in ("matching", "unrelated"):
@@ -1615,7 +1617,7 @@ index 0000000000000000000000000000000000000000..f3d628f0335d680efcee6733d3e527fe
 +        expected.update(tuple(seq[i:i+5]) for i in range(len(seq)-4))
 +        observe_witnesses(expected_witnesses, seq, 4)
 +    extra = ["--spec-type", "emerald-mtp", "--spec-emerald-mtp-n-auto", "--spec-emerald-mtp-file", str(learned_db),
-+             "--spec-emerald-mtp-n-match", "4"]
++             "--spec-emerald-mtp-n-match", "4", "--context-shift"]
 +    with server(args.server, args.model, out, "learning", extra) as port:
 +        assert learned_counts(learned_db) == (4, collections.Counter())
 +        locked = subprocess.run([args.importer, "-m", args.model, "--input", str(corpus),
@@ -2100,10 +2102,10 @@ index 0000000000000000000000000000000000000000..63c485675e2ce66e49cc224d858826e8
 +    } catch (const std::exception & e) { std::cerr << e.what() << " (fixtures: " << dir << ")\n"; return 1; }
 +}
 diff --git a/tools/CMakeLists.txt b/tools/CMakeLists.txt
-index 6a6592c7bff38e52c8dfefc9dd36d9ef2a18da87..3c8c486b88ea7db1ea53e7d5f410e829f1b8cb57 100644
+index 57d53df256591f9fffd0a8f43fdc3579fafa0689..f39a4818320545b45bfdffd60008977910dc9d3e 100644
 --- a/tools/CMakeLists.txt
 +++ b/tools/CMakeLists.txt
-@@ -26,6 +26,7 @@ else()
+@@ -27,6 +27,7 @@ else()
          add_subdirectory(cli)
          add_subdirectory(server)
      endif()
@@ -2478,10 +2480,10 @@ index 0000000000000000000000000000000000000000..c10e61b6a1dd17f417b8c046eda30762
 +    } catch (const std::exception & e) { std::fprintf(stderr, "pretrain-emerald-mtp: %s\n", e.what()); return 1; }
 +}
 diff --git a/tools/server/server-context.cpp b/tools/server/server-context.cpp
-index 9377e3c1757ae55046bc08c78eaa5ec187a6e7cf..3518385337c5e4f728e8881f97bcbeaaadc8fbb8 100644
+index a9040260c4d82f4769c65d897c0666b68e1ce883..1d708b49e04256f8a1e7a688f4ef97c4c5005b0e 100644
 --- a/tools/server/server-context.cpp
 +++ b/tools/server/server-context.cpp
-@@ -1490,15 +1490,33 @@ private:
+@@ -1516,15 +1516,33 @@ private:
          // try speculative decoding
          if (ctx_tgt_seq_rm_type != COMMON_CONTEXT_SEQ_RM_TYPE_NO) {
              try {
@@ -2516,7 +2518,7 @@ index 9377e3c1757ae55046bc08c78eaa5ec187a6e7cf..3518385337c5e4f728e8881f97bcbeaa
          if (ctx_dft) {
              ctx_dft_seq_rm_type = common_context_can_seq_rm(ctx_dft);
          }
-@@ -1536,6 +1554,7 @@ private:
+@@ -1566,6 +1584,7 @@ private:
              SLT_TRC(slot, "new slot, n_ctx = %d\n", slot.n_ctx);
  
              slot.callback_on_release = [this](int id_slot) {
@@ -2524,7 +2526,7 @@ index 9377e3c1757ae55046bc08c78eaa5ec187a6e7cf..3518385337c5e4f728e8881f97bcbeaa
                  queue_tasks.pop_deferred_task(id_slot);
              };
  
-@@ -2260,6 +2279,7 @@ private:
+@@ -2244,6 +2263,7 @@ private:
  
          SLT_DBG(slot, "n_gen = %d, n_remaining = %d, next token: %5d '%s'\n", (int) slot.stats.n_gen, slot.n_remaining(), result.tok, token_str.c_str());
  
@@ -2532,7 +2534,7 @@ index 9377e3c1757ae55046bc08c78eaa5ec187a6e7cf..3518385337c5e4f728e8881f97bcbeaa
          return slot.has_next_token; // continue
      }
  
-@@ -4856,6 +4876,9 @@ private:
+@@ -4826,6 +4846,9 @@ private:
                  // prompt evaluated for next-token prediction
                  slot.state = SLOT_STATE_GENERATING;
  

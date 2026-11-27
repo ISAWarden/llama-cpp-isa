@@ -1,5 +1,5 @@
 diff --git a/src/models/qwen35.cpp b/src/models/qwen35.cpp
-index 8a4e434117faf2dbb819b874b682f764d9dd7f34..24d97023b5d7348a3765e7d0c380aa9f49cff427 100644
+index 542e150cbe086984aa884ae8a2eb5388ea652bb5..4b05a26a2b6f3c187ebc54e58670c459c668717c 100644
 --- a/src/models/qwen35.cpp
 +++ b/src/models/qwen35.cpp
 @@ -37,11 +37,20 @@ void llama_model_qwen35::load_arch_tensors(llama_model_loader & ml) {
@@ -32,8 +32,8 @@ index 8a4e434117faf2dbb819b874b682f764d9dd7f34..24d97023b5d7348a3765e7d0c380aa9f
          output = create_tensor(tn(LLM_TENSOR_TOKEN_EMBD, "weight"), { n_embd, n_vocab }, TENSOR_DUPLICATED);
      }
  
-@@ -659,5 +669,21 @@ llama_model_qwen35::graph_mtp::graph_mtp(const llama_model & model, const llm_gr
-     cur = build_lora_mm(head_w, cur, head_s);
+@@ -664,5 +674,21 @@ llama_model_qwen35::graph_mtp::graph_mtp(const llm_graph_params & params)
+     cur = build_lora_mm(head_w, cur);
      cb(cur, "result_output", -1);
  
 +    if (model.d2t) {

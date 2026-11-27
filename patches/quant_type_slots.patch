@@ -1,12 +1,12 @@
 diff --git a/ggml/include/ggml.h b/ggml/include/ggml.h
-index d62a631043a3745882dba3333004cb92cb75a7c6..15d350104258152521cc5257e7259a7c7b5ff6e3 100644
+index 4666b82d9b3ee98583b87181546a94a97a9d3593..37b2a36abf869daba0bf8dcb2ddace554f17198c 100644
 --- a/ggml/include/ggml.h
 +++ b/ggml/include/ggml.h
-@@ -430,7 +430,7 @@ extern "C" {
-         GGML_TYPE_NVFP4   = 40, // NVFP4 (4 blocks, E4M3 scale)
+@@ -260,7 +260,7 @@ extern "C" {
          GGML_TYPE_Q1_0    = 41,
          GGML_TYPE_Q2_0    = 42,
--        GGML_TYPE_COUNT   = 43,
+         GGML_TYPE_F8_E4M3 = 43,
+-        GGML_TYPE_COUNT   = 44,
 +        GGML_TYPE_COUNT   = 144, // reserve private format IDs through Prism PTQ1_0 (143)
      };
  

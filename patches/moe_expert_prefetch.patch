@@ -1,8 +1,8 @@
 diff --git a/src/llama-context.cpp b/src/llama-context.cpp
-index 33ad7845f6bfbfe35cb225cebebc954f487820bb..3f42e221912915b5ebdf3ae816141dc563b3ccca 100644
+index 35308bf3eb300660f35e40bbd1fc797c7417159e..8cbe5adf546250dd32f9da1d01b33517c8635143 100644
 --- a/src/llama-context.cpp
 +++ b/src/llama-context.cpp
-@@ -2826,6 +2826,19 @@ bool llama_context::sched_copy_experts(ggml_backend_t backend, const ggml_tensor
+@@ -3192,6 +3192,19 @@ bool llama_context::sched_copy_experts(ggml_backend_t backend, const ggml_tensor
          st.ids = ids;
      }
  
@@ -23,10 +23,10 @@ index 33ad7845f6bfbfe35cb225cebebc954f487820bb..3f42e221912915b5ebdf3ae816141dc5
      for (int64_t first = 0; first < n_expert; ) {
          if (!st.used[first]) {
 diff --git a/src/llama-moe-cache.cpp b/src/llama-moe-cache.cpp
-index 6a343a76033c927b07be2f14f22d4a8b62fd33ea..740d7e97cc164ea516c0cc68b62e3e6e1200e180 100644
+index db30860ca3e9a08ed26d4b9f928c61f17bfe8268..ae83c0667db75f1d526228d8b170258320eae253 100644
 --- a/src/llama-moe-cache.cpp
 +++ b/src/llama-moe-cache.cpp
-@@ -3,6 +3,7 @@
+@@ -4,6 +4,7 @@
  #include "llama-impl.h"
  #include "llama-memory.h"
  #include "llama-model.h"
@@ -34,8 +34,8 @@ index 6a343a76033c927b07be2f14f22d4a8b62fd33ea..740d7e97cc164ea516c0cc68b62e3e6e
  
  #include "ggml-cpp.h"
  
-@@ -571,6 +572,16 @@ struct llama_moe_cache::impl {
-             GGML_ABORT("the MoE cache is too small for the experts selected in layer %d", il);
+@@ -933,6 +934,16 @@ struct llama_moe_cache::impl {
+             }
          }
  
 +        // Prefetch only misses, across all projections, before the first upload.

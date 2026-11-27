@@ -33,6 +33,16 @@ def source_steps():
     ]
 
 
+def replace_tag_reference(value):
+    if isinstance(value, dict):
+        return {key: replace_tag_reference(item) for key, item in value.items()}
+    if isinstance(value, list):
+        return [replace_tag_reference(item) for item in value]
+    if isinstance(value, str):
+        return value.replace('${{ needs.check-release.outputs.tag_name }}', '${{ inputs.tag }}')
+    return value
+
+
 def generate():
     upstream = yaml.safe_load((ROOT / 'llama.cpp/.github/workflows/release.yml').read_text())
     jobs = {}
@@ -60,9 +70,10 @@ def generate():
         # s390x is an upstream custom runner, unavailable to ordinary forks.
         if name == 'ubuntu-cpu':
             job['strategy']['matrix']['include'] = [row for row in job['strategy']['matrix']['include']
-                                                   if row['build'] != 's390x']
+                                                   if not row['os'].endswith('-s390x')]
         steps = []
         for step in job['steps']:
+            step = replace_tag_reference(step)
             uses = step.get('uses', '')
             if uses.startswith('actions/checkout@'):
                 steps.extend(source_steps())

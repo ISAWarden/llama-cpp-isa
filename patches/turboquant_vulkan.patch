@@ -1,8 +1,8 @@
 diff --git a/ggml/src/ggml-vulkan/ggml-vulkan-debug.cpp b/ggml/src/ggml-vulkan/ggml-vulkan-debug.cpp
-index 97747e866df3bce64398a26e1e539f05dfa7cf4d..156fbec56d969a90bd1fb6aedaf6ea3bff8320d4 100644
+index 42f058bd8e26e3e5619620d42ad2f1097e83b24d..58ca95a44de712a64567603d7fcbe063404279fe 100644
 --- a/ggml/src/ggml-vulkan/ggml-vulkan-debug.cpp
 +++ b/ggml/src/ggml-vulkan/ggml-vulkan-debug.cpp
-@@ -1040,6 +1040,10 @@ void ggml_vk_check_results_0(ggml_backend_vk_context * ctx, ggml_cgraph * cgraph
+@@ -1092,6 +1092,10 @@ void ggml_vk_check_results_0(ggml_backend_vk_context * ctx, ggml_cgraph * cgraph
          } else if (tensor->op == GGML_OP_L2_NORM) {
              const float eps = ((float *) tensor->op_params)[0];
              tensor_clone = ggml_l2_norm(ggml_ctx, src_clone[0], eps);
@@ -14,22 +14,22 @@ index 97747e866df3bce64398a26e1e539f05dfa7cf4d..156fbec56d969a90bd1fb6aedaf6ea3b
              if (tensor->src[1] != nullptr) {
                  const float * params = (const float *)tensor->op_params;
 diff --git a/ggml/src/ggml-vulkan/ggml-vulkan-types.h b/ggml/src/ggml-vulkan/ggml-vulkan-types.h
-index a1505555aa889f9fa161e05a41b1307a74652e66..527e71234686f9f88dffff2d88e84ec31f3f18f3 100644
+index dd6838031e89569d0f392f081a3c20973420c55d..143b5cd05e745ae674aa7087a847088310d9199a 100644
 --- a/ggml/src/ggml-vulkan/ggml-vulkan-types.h
 +++ b/ggml/src/ggml-vulkan/ggml-vulkan-types.h
-@@ -862,6 +862,7 @@ struct vk_device_struct {
+@@ -939,6 +939,7 @@ struct vk_device_struct {
      std::array<vk_pipeline, 3> pipeline_rms_norm_mul_rope_f32_f16;
      vk_pipeline pipeline_rms_norm_back_f32;
      vk_pipeline pipeline_l2_norm_f32;
 +    vk_pipeline pipeline_turbo_wht_f32;
  
-     // [src/dst 0=fp32,1=fp16]
-     vk_pipeline pipeline_exp[2];
+     // [src/dst 0=fp32,1=fp16,2=bf16]
+     vk_pipeline pipeline_unary[GGML_UNARY_OP_COUNT][3];
 diff --git a/ggml/src/ggml-vulkan/ggml-vulkan.cpp b/ggml/src/ggml-vulkan/ggml-vulkan.cpp
-index c0943689f396d107a6c1efe3b1981b56809d8db8..45748b8855e0a40be0e50e1109c1440328eaf65e 100644
+index 0bfefc36eac261809f53f2fbb5db5f3cf2cf8629..112740e1c7bf3b91c2f6235a37a8e56b0aabf831 100644
 --- a/ggml/src/ggml-vulkan/ggml-vulkan.cpp
 +++ b/ggml/src/ggml-vulkan/ggml-vulkan.cpp
-@@ -1335,6 +1335,12 @@ vk_fa_tuning_params get_fa_tuning_params(const vk_device& device, uint32_t hsk,
+@@ -1401,6 +1401,12 @@ vk_fa_tuning_params get_fa_tuning_params(const vk_device& device, uint32_t hsk,
      FaCodePath path = device->coopmat2 ? FA_COOPMAT2 :
                        device->coopmat1_fa_support ? FA_COOPMAT1 : FA_SCALAR;
  
@@ -42,7 +42,7 @@ index c0943689f396d107a6c1efe3b1981b56809d8db8..45748b8855e0a40be0e50e1109c14403
      if (path == FA_COOPMAT2 && k_type == GGML_TYPE_BF16 && !device->coopmat2_bf16_support) {
          path = FA_COOPMAT1;
      }
-@@ -2039,6 +2045,7 @@ void ggml_vk_load_shaders(vk_device& device, vk_pipeline requested) {
+@@ -2342,6 +2348,7 @@ void ggml_vk_load_shaders(vk_device& device, vk_pipeline requested) {
          const bool fa_ds = fa.first.subgroup_size == 0;
  
          const bool bf16_kv = fa.first.k_type == GGML_TYPE_BF16;
@@ -50,7 +50,7 @@ index c0943689f396d107a6c1efe3b1981b56809d8db8..45748b8855e0a40be0e50e1109c14403
          const bool use_mmq = ggml_vk_fa_scalar_uses_mmq(device, fa.first.k_type, fa.first.v_type);
          const void * spv_data = nullptr;
          size_t spv_size = 0;
-@@ -2047,6 +2054,15 @@ void ggml_vk_load_shaders(vk_device& device, vk_pipeline requested) {
+@@ -2350,6 +2357,15 @@ void ggml_vk_load_shaders(vk_device& device, vk_pipeline requested) {
              spv_data = flash_attn_f32_f16_fp32_data;
              spv_size = flash_attn_f32_f16_fp32_len;
              name = aligned ? "flash_attn_f32_bf16_aligned" : "flash_attn_f32_bf16";
@@ -66,10 +66,10 @@ index c0943689f396d107a6c1efe3b1981b56809d8db8..45748b8855e0a40be0e50e1109c14403
          } else if (use_mmq) {
  #if defined(GGML_VULKAN_INTEGER_DOT_GLSLC_SUPPORT)
              if (device->fp16) {
-@@ -2104,6 +2120,10 @@ void ggml_vk_load_shaders(vk_device& device, vk_pipeline requested) {
- #else
-                 continue;
- #endif
+@@ -2418,6 +2434,10 @@ void ggml_vk_load_shaders(vk_device& device, vk_pipeline requested) {
+                 if (f32acc) { spv_data = flash_attn_f32_f16_flip_cm1_data;        spv_size = flash_attn_f32_f16_flip_cm1_len; }
+                 else        { spv_data = flash_attn_f32_f16_flip_f16acc_cm1_data; spv_size = flash_attn_f32_f16_flip_f16acc_cm1_len; }
+                 name = aligned ? "flash_attn_f32_f16_aligned_flip_cm1" : "flash_attn_f32_f16_flip_cm1";
 +            } else if (fa.first.k_type == GGML_TYPE_TURBO4_0 && fa.first.v_type == GGML_TYPE_TURBO4_0) {
 +                if (f32acc) { spv_data = flash_attn_f32_f16_turbo4_0_cm1_data; spv_size = flash_attn_f32_f16_turbo4_0_cm1_len; }
 +                else { spv_data = flash_attn_f32_f16_turbo4_0_f16acc_cm1_data; spv_size = flash_attn_f32_f16_turbo4_0_f16acc_cm1_len; }
@@ -77,10 +77,10 @@ index c0943689f396d107a6c1efe3b1981b56809d8db8..45748b8855e0a40be0e50e1109c14403
              } else {
                  if (f32acc) { spv_data = flash_attn_f32_f16_cm1_data;        spv_size = flash_attn_f32_f16_cm1_len; }
                  else        { spv_data = flash_attn_f32_f16_f16acc_cm1_data; spv_size = flash_attn_f32_f16_f16acc_cm1_len; }
-@@ -3287,6 +3307,12 @@ void ggml_vk_load_shaders(vk_device& device, vk_pipeline requested) {
+@@ -3728,6 +3748,12 @@ void ggml_vk_load_shaders(vk_device& device, vk_pipeline requested) {
  
      ggml_vk_create_pipeline(device, device->pipeline_rms_norm_back_f32, "rms_norm_back_f32", rms_norm_back_f32_len, rms_norm_back_f32_data, "main", 3, sizeof(vk_op_push_constants), {1, 1, 1}, {}, 1);
-     ggml_vk_create_pipeline(device, device->pipeline_l2_norm_f32, "l2_norm_f32", l2_norm_f32_len, l2_norm_f32_data, "main", 2, sizeof(vk_op_unary_push_constants), {1, 1, 1}, {}, 1);
+     ggml_vk_create_pipeline(device, device->pipeline_l2_norm_f32, "l2_norm_f32", l2_norm_f32_len, l2_norm_f32_data, "main", 2, sizeof(vk_op_unary_push_constants), {1, 1, 1}, {}, 1, true);
 +    if (device->subgroup_basic && device->subgroup_shuffle && device->subgroup_require_full_support &&
 +        device->subgroup_size >= 8 && device->subgroup_size <= 128 && 128 % device->subgroup_size == 0) {
 +        ggml_vk_create_pipeline(device, device->pipeline_turbo_wht_f32, "turbo_wht_shuffle_f32", turbo_wht_shuffle_f32_len, turbo_wht_shuffle_f32_data, "main", 3, 4*sizeof(uint32_t), {128, 1, 1}, {}, 1, true, true, device->subgroup_size);
@@ -90,7 +90,7 @@ index c0943689f396d107a6c1efe3b1981b56809d8db8..45748b8855e0a40be0e50e1109c14403
  
      ggml_vk_create_pipeline(device, device->pipeline_cpy_32, "cpy_32", cpy_32_len, cpy_32_data, "main", 2, sizeof(vk_op_unary_push_constants), {512, 1, 1}, {}, 1);
      ggml_vk_create_pipeline(device, device->pipeline_cpy_f32_f16, "cpy_f32_f16", cpy_f32_f16_len, cpy_f32_f16_data, "main", 2, sizeof(vk_op_unary_push_constants), {512, 1, 1}, {}, 1);
-@@ -3333,7 +3359,8 @@ void ggml_vk_load_shaders(vk_device& device, vk_pipeline requested) {
+@@ -3774,7 +3800,8 @@ void ggml_vk_load_shaders(vk_device& device, vk_pipeline requested) {
          ggml_vk_create_pipeline(device, device->pipeline_set_rows ## itype [src_idx][GGML_TYPE_Q5_0], "set_rows_" #src "_q5_0" #itype, set_rows_ ## src ## _q5_0 ## itype ## _len, set_rows_ ## src ## _q5_0 ## itype ## _data, "main", 3, sizeof(vk_op_binary_push_constants), {1, 1, 1}, {1}, 1, true); \
          ggml_vk_create_pipeline(device, device->pipeline_set_rows ## itype [src_idx][GGML_TYPE_Q5_1], "set_rows_" #src "_q5_1" #itype, set_rows_ ## src ## _q5_1 ## itype ## _len, set_rows_ ## src ## _q5_1 ## itype ## _data, "main", 3, sizeof(vk_op_binary_push_constants), {1, 1, 1}, {1}, 1, true); \
          ggml_vk_create_pipeline(device, device->pipeline_set_rows ## itype [src_idx][GGML_TYPE_Q8_0], "set_rows_" #src "_q8_0" #itype, set_rows_ ## src ## _q8_0 ## itype ## _len, set_rows_ ## src ## _q8_0 ## itype ## _data, "main", 3, sizeof(vk_op_binary_push_constants), {1, 1, 1}, {1}, 1, true); \
@@ -100,7 +100,7 @@ index c0943689f396d107a6c1efe3b1981b56809d8db8..45748b8855e0a40be0e50e1109c14403
  
      SET_ROWS(0, f32, _i32)
      SET_ROWS(0, f32, _i64)
-@@ -9016,6 +9043,11 @@ static vk_pipeline ggml_vk_op_get_pipeline(ggml_backend_vk_context * ctx, const
+@@ -10086,6 +10113,11 @@ static vk_pipeline ggml_vk_op_get_pipeline(ggml_backend_vk_context * ctx, const
              return ctx->device->pipeline_l2_norm_f32;
          }
          return nullptr;
@@ -110,9 +110,9 @@ index c0943689f396d107a6c1efe3b1981b56809d8db8..45748b8855e0a40be0e50e1109c14403
 +        }
 +        return nullptr;
      case GGML_OP_UNARY:
-         if ((src0->type != GGML_TYPE_F32 && src0->type != GGML_TYPE_F16) ||
-             (dst->type != GGML_TYPE_F32 && dst->type != GGML_TYPE_F16) ||
-@@ -9593,6 +9625,19 @@ static void ggml_vk_op_f32(ggml_backend_vk_context * ctx, vk_context& subctx, co
+         return ggml_vk_float_pipeline(ctx->device->pipeline_unary[ggml_get_unary_op(dst)], src0, dst);
+     case GGML_OP_GLU:
+@@ -10572,6 +10604,19 @@ static void ggml_vk_op_f32(ggml_backend_vk_context * ctx, vk_context& subctx, co
                  elements = { nr, 1, 1 };
              }
          } break;
@@ -132,7 +132,7 @@ index c0943689f396d107a6c1efe3b1981b56809d8db8..45748b8855e0a40be0e50e1109c14403
      case GGML_OP_SOLVE_TRI:
          {
              uint32_t nr = (uint32_t)(ne02 * ne03);
-@@ -9841,7 +9886,11 @@ static void ggml_vk_op_f32(ggml_backend_vk_context * ctx, vk_context& subctx, co
+@@ -10839,7 +10884,11 @@ static void ggml_vk_op_f32(ggml_backend_vk_context * ctx, vk_context& subctx, co
      case GGML_OP_SET_ROWS:
          {
              uint32_t ne = ggml_nelements(src0);
@@ -145,7 +145,7 @@ index c0943689f396d107a6c1efe3b1981b56809d8db8..45748b8855e0a40be0e50e1109c14403
                  // quants run 32 threads each doing QUANT_K elements
                  ne = CEIL_DIV(ne, 32 * ggml_blck_size(dst->type));
              } else {
-@@ -11113,6 +11162,46 @@ void ggml_vk_l2_norm(ggml_backend_vk_context * ctx, vk_context& subctx, const gg
+@@ -12241,6 +12290,46 @@ void ggml_vk_l2_norm(ggml_backend_vk_context * ctx, vk_context& subctx, const gg
      ggml_vk_op_f32<vk_op_unary_push_constants>(ctx, subctx, src0, nullptr, nullptr, nullptr, dst, GGML_OP_L2_NORM, std::move(p));
  }
  
@@ -192,7 +192,7 @@ index c0943689f396d107a6c1efe3b1981b56809d8db8..45748b8855e0a40be0e50e1109c14403
  void ggml_vk_unary(ggml_backend_vk_context * ctx, vk_context& subctx, const ggml_tensor * src0, ggml_tensor * dst) {
      ggml_vk_op_f32(ctx, subctx, src0, nullptr, nullptr, nullptr, dst, GGML_OP_UNARY, vk_op_unary_push_constants_init(src0, dst));
  }
-@@ -12661,6 +12750,10 @@ bool ggml_vk_build_graph(ggml_backend_vk_context * ctx, ggml_cgraph * cgraph, in
+@@ -13781,6 +13870,10 @@ bool ggml_vk_build_graph(ggml_backend_vk_context * ctx, ggml_cgraph * cgraph, in
      case GGML_OP_L2_NORM:
          ggml_vk_l2_norm(ctx, compute_ctx, src0, node);
  
@@ -203,7 +203,7 @@ index c0943689f396d107a6c1efe3b1981b56809d8db8..45748b8855e0a40be0e50e1109c14403
          break;
      case GGML_OP_UNARY:
          if (ctx->fused_topk_moe_mode != TOPK_MOE_COUNT) {
-@@ -15683,6 +15776,7 @@ static bool ggml_backend_vk_device_supports_op(ggml_backend_dev_t dev, const ggm
+@@ -16919,6 +17012,7 @@ static bool ggml_backend_vk_device_supports_op(ggml_backend_dev_t dev, const ggm
                      case GGML_TYPE_Q4_1:
                      case GGML_TYPE_Q4_0:
                      case GGML_TYPE_IQ4_NL:
@@ -211,7 +211,7 @@ index c0943689f396d107a6c1efe3b1981b56809d8db8..45748b8855e0a40be0e50e1109c14403
                          return true;
                      default:
                          return false;
-@@ -15757,6 +15851,7 @@ static bool ggml_backend_vk_device_supports_op(ggml_backend_dev_t dev, const ggm
+@@ -16993,6 +17087,7 @@ static bool ggml_backend_vk_device_supports_op(ggml_backend_dev_t dev, const ggm
                      case GGML_TYPE_Q5_1:
                      case GGML_TYPE_Q8_0:
                      case GGML_TYPE_IQ4_NL:
@@ -219,7 +219,7 @@ index c0943689f396d107a6c1efe3b1981b56809d8db8..45748b8855e0a40be0e50e1109c14403
                          return true;
                      default:
                          return false;
-@@ -15847,6 +15942,19 @@ static bool ggml_backend_vk_device_supports_op(ggml_backend_dev_t dev, const ggm
+@@ -17083,6 +17178,19 @@ static bool ggml_backend_vk_device_supports_op(ggml_backend_dev_t dev, const ggm
          case GGML_OP_NORM:
          case GGML_OP_L2_NORM:
              return op->src[0]->type == GGML_TYPE_F32 && op->type == GGML_TYPE_F32;
@@ -236,9 +236,9 @@ index c0943689f396d107a6c1efe3b1981b56809d8db8..45748b8855e0a40be0e50e1109c14403
 +                   (!scale || (scale->type == GGML_TYPE_F32 && ggml_is_contiguous(scale) &&
 +                               ggml_nelements(scale) >= group_size));
 +        }
+         case GGML_OP_RMS_NORM:
+             return ggml_vk_is_float_elementwise(op) && op->type != GGML_TYPE_F16;
          case GGML_OP_ADD:
-         case GGML_OP_SUB:
-         case GGML_OP_MUL:
 diff --git a/ggml/src/ggml-vulkan/vulkan-shaders/copy_to_quant.comp b/ggml/src/ggml-vulkan/vulkan-shaders/copy_to_quant.comp
 index 776e9b8a55725fe08ece73fa813433376817ab21..1d3b380b79fa96e406cc9566867311d53934e62b 100644
 --- a/ggml/src/ggml-vulkan/vulkan-shaders/copy_to_quant.comp
@@ -473,10 +473,10 @@ index 1e732a9a29cc5a8c82dd5c68d971078b15de90f4..73f9be9f961b2b73254dfb5a24ab4192
      }
  }
 diff --git a/ggml/src/ggml-vulkan/vulkan-shaders/flash_attn.comp b/ggml/src/ggml-vulkan/vulkan-shaders/flash_attn.comp
-index 2c5e85908576a269f6c1bc46ff83a2bec17ec98f..9e43fe6050605b9b878d7eb8cb5d5113316be486 100644
+index 5bcc996ab40f34565bc31c482f5c66ed8b420079..3b220a245374442039e5c6b890961f4e507c4f53 100644
 --- a/ggml/src/ggml-vulkan/vulkan-shaders/flash_attn.comp
 +++ b/ggml/src/ggml-vulkan/vulkan-shaders/flash_attn.comp
-@@ -322,7 +322,11 @@ void main() {
+@@ -353,7 +353,11 @@ void main() {
                          K_Tf = FLOAT_TYPEV4(data_kv4[k_offset / 4 + kcol * k_stride / 4 + d * D_split + d_tid]);
                      }
                      [[unroll]] for (uint32_t r = 0; r < rows_per_thread; ++r) {
@@ -488,7 +488,7 @@ index 2c5e85908576a269f6c1bc46ff83a2bec17ec98f..9e43fe6050605b9b878d7eb8cb5d5113
                      }
                  }
              }
-@@ -347,7 +351,11 @@ void main() {
+@@ -378,7 +382,11 @@ void main() {
                          K_Tf = FLOAT_TYPEV4(data_kv4[k_offset / 4 + kcol * k_stride / 4 + d * D_split + d_tid]);
                      }
                      [[unroll]] for (uint32_t r = 0; r < rows_per_thread; ++r) {
@@ -500,7 +500,7 @@ index 2c5e85908576a269f6c1bc46ff83a2bec17ec98f..9e43fe6050605b9b878d7eb8cb5d5113
                      }
                  }
              }
-@@ -469,7 +477,9 @@ void main() {
+@@ -500,7 +508,9 @@ void main() {
                  }
                  rowmaxf = max(rowmaxf, float(Sf[r][c]));
              }
@@ -1956,7 +1956,7 @@ index 0000000000000000000000000000000000000000..6469705a0e89d8f0240eb3fb95b1ddcc
 +#endif
 +}
 diff --git a/ggml/src/ggml-vulkan/vulkan-shaders/types.glsl b/ggml/src/ggml-vulkan/vulkan-shaders/types.glsl
-index ec0a80c7e7d7e6c8c7dcf575b89b9466c62f4821..0890ed0895af502e5d4a7b8c57d5b73ef587ee0c 100644
+index b7e5a31aaf1bbd37773d3e237821ed9679153957..f6a042275c77e57bd2692f4ac64283af1f3a198f 100644
 --- a/ggml/src/ggml-vulkan/vulkan-shaders/types.glsl
 +++ b/ggml/src/ggml-vulkan/vulkan-shaders/types.glsl
 @@ -6,6 +6,7 @@
@@ -1992,10 +1992,10 @@ index ec0a80c7e7d7e6c8c7dcf575b89b9466c62f4821..0890ed0895af502e5d4a7b8c57d5b73e
  const int8_t kvalues_iq4nl_const[16] = {
      int8_t(-127), int8_t(-104), int8_t(-83), int8_t(-65), int8_t(-49), int8_t(-35), int8_t(-22), int8_t(-10),
 diff --git a/ggml/src/ggml-vulkan/vulkan-shaders/vulkan-shaders-gen.cpp b/ggml/src/ggml-vulkan/vulkan-shaders/vulkan-shaders-gen.cpp
-index 3af09fb48a68d046237bb3578eebcc73e795f0fc..14ec30972a727c16f8bddcf8ccb9c1094de6c28b 100644
+index bac0fcfc0bcb2827910f9ff24aa75cfe40fd0de3..e75066ffb3b665a4498b5078a555f3e9bed9bed8 100644
 --- a/ggml/src/ggml-vulkan/vulkan-shaders/vulkan-shaders-gen.cpp
 +++ b/ggml/src/ggml-vulkan/vulkan-shaders/vulkan-shaders-gen.cpp
-@@ -744,6 +744,19 @@ void process_shaders() {
+@@ -754,6 +754,19 @@ void process_shaders() {
              string_to_spv("flash_attn_f32_f16", "flash_attn.comp",
                  merge_maps(fa_base_dict, {{"Q_TYPE", "float"}, {"D_TYPE", "float"}, {"D_TYPEV4", "vec4"}}), fp16, false, false, f16acc);
  
@@ -2015,7 +2015,7 @@ index 3af09fb48a68d046237bb3578eebcc73e795f0fc..14ec30972a727c16f8bddcf8ccb9c109
              if (fp16) {
                  string_to_spv("flash_attn_f32_f16_dot2", "flash_attn.comp",
                      merge_maps(fa_base_dict, {{"Q_TYPE", "float"}, {"D_TYPE", "float"}, {"D_TYPEV4", "vec4"}, {"DOT2_F16", "1"}}), fp16, false, false, f16acc);
-@@ -867,6 +880,8 @@ void process_shaders() {
+@@ -887,6 +900,8 @@ void process_shaders() {
      string_to_spv("rms_norm_partials_f32", "rms_norm_partials.comp", merge_maps(base_dict, {{"A_TYPE", "float"}, {"B_TYPE", "float"}, {"D_TYPE", "float"}}));
      string_to_spv("rms_norm_back_f32", "rms_norm_back.comp", merge_maps(base_dict, {{"A_TYPE", "float"}, {"B_TYPE", "float"}, {"D_TYPE", "float"}}));
      string_to_spv("l2_norm_f32", "l2_norm.comp", merge_maps(base_dict, {{"A_TYPE", "float"}, {"D_TYPE", "float"}}));
@@ -2024,7 +2024,7 @@ index 3af09fb48a68d046237bb3578eebcc73e795f0fc..14ec30972a727c16f8bddcf8ccb9c109
  
      string_to_spv("cpy_32", "copy.comp", {{"A_TYPE", "uint"}, {"D_TYPE", "uint"}});
      string_to_spv("cpy_f32_f16", "copy.comp", {{"A_TYPE", "float"}, {"D_TYPE", "float16_t"}});
-@@ -898,7 +913,7 @@ void process_shaders() {
+@@ -918,7 +933,7 @@ void process_shaders() {
      }
  
      for (auto src : {std::pair{"f32", "float"}, std::pair{"f16", "float16_t"}}) {
