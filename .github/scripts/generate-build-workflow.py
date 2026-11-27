@@ -39,6 +39,9 @@ def generate():
     for name, original in upstream['jobs'].items():
         if name in ('check-release', 'release', 'ui-publish'):
             continue
+        # Upstream's standalone zDNN job also requires a custom s390x runner.
+        if str(original.get('runs-on', '')).endswith('-s390x'):
+            continue
         if name == 'ui-build':
             job = yaml.safe_load((ROOT / 'llama.cpp/.github/workflows/ui-build.yml').read_text())['jobs']['build']
         else:

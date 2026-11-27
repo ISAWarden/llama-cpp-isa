@@ -1,0 +1,53 @@
+diff --git a/src/llama-context.cpp b/src/llama-context.cpp
+index 33ad7845f6bfbfe35cb225cebebc954f487820bb..3f42e221912915b5ebdf3ae816141dc563b3ccca 100644
+--- a/src/llama-context.cpp
++++ b/src/llama-context.cpp
+@@ -2826,6 +2826,19 @@ bool llama_context::sched_copy_experts(ggml_backend_t backend, const ggml_tensor
+         st.ids = ids;
+     }
+ 
++    // Submit selected host ranges before uploading any of them. The kernel can
++    // service the reads concurrently instead of faulting each upload in turn.
++    // Cache hits must not fault their host copies back into memory.
++    if (!lctx->moe_cache || !lctx->moe_cache->get_experts(src)) {
++        llama_memory_ranges ranges;
++        for (int64_t e = 0; e < n_expert; ++e) {
++            if (st.used[e]) {
++                ranges.push_back({ (const uint8_t *) src->data + e*expert_size, expert_size });
++            }
++        }
++        llama_prefetch(std::move(ranges));
++    }
++
+     // group consecutive experts and copy them together
+     for (int64_t first = 0; first < n_expert; ) {
+         if (!st.used[first]) {
+diff --git a/src/llama-moe-cache.cpp b/src/llama-moe-cache.cpp
+index 6a343a76033c927b07be2f14f22d4a8b62fd33ea..740d7e97cc164ea516c0cc68b62e3e6e1200e180 100644
+--- a/src/llama-moe-cache.cpp
++++ b/src/llama-moe-cache.cpp
+@@ -3,6 +3,7 @@
+ #include "llama-impl.h"
+ #include "llama-memory.h"
+ #include "llama-model.h"
++#include "llama-mmap.h"
+ 
+ #include "ggml-cpp.h"
+ 
+@@ -571,6 +572,16 @@ struct llama_moe_cache::impl {
+             GGML_ABORT("the MoE cache is too small for the experts selected in layer %d", il);
+         }
+ 
++        // Prefetch only misses, across all projections, before the first upload.
++        // Keep host pages of GPU hits reclaimable under memory pressure.
++        llama_memory_ranges ranges;
++        for (const ggml_tensor * w : l.experts) {
++            for (const auto & fill : fills) {
++                ranges.push_back({ (const uint8_t *) w->data + fill.expert*w->nb[2], w->nb[2] });
++            }
++        }
++        llama_prefetch(std::move(ranges));
++
+         // upload the missing experts, consecutive experts going to consecutive slots are uploaded together
+         size_t bytes = 0;
+         for (size_t ip = 0; ip < l.experts.size(); ++ip) {

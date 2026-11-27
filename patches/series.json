@@ -1,5 +1,5 @@
 {
-  "base": "45451c366d4256f94fbc8845645e31a6b9155054",
+  "base": "0ac1a7fd35c127a18c0cbc6c57d12e256a6a385b",
   "features": [
     {
       "name": "quant_type_slots",
@@ -40,6 +40,14 @@
       "requires": [
         "quant_type_slots"
       ]
+    },
+    {
+      "name": "moe_expert_prefetch",
+      "description": "Experimental selected-expert host-page prefetch before GPU uploads; unchanged routing and weights"
+    },
+    {
+      "name": "moe_mmap_random",
+      "description": "Experimental POSIX random-access advice for mmap-backed routed expert weights"
     }
   ]
 }

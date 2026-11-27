@@ -63,6 +63,24 @@ The release workflow compiles and links the affected shaders on its Apple Silico
 
 Upstream provides an experimental GPU cache for CPU-resident MoE experts: use `--cpu-moe --moe-cache-mib 1024`. The MiB budget is total across GPUs and follows layer placement / `--tensor-split`; 0 disables it. It requires a GPU and a MoE model and does not support tensor parallelism. The cache helps workloads that transfer host expert weights and needs additional device memory. Performance and model quality require workload-specific evaluation. See [the upstream implementation](https://github.com/ggml-org/llama.cpp/pull/29887) and [multi-GPU support](https://github.com/ggml-org/llama.cpp/pull/30112).
 
+## Experimental MoE SSD paging patches
+
+`moe_expert_prefetch` submits selected host expert ranges to the existing OS prefetch helper before GPU uploads. With the GPU expert cache, it prefetches small-batch cache misses across the layer's projections and leaves hits alone. The uncached transfer path prefetches the selected slices of each projection. Large batches using cache-backed fallback transfers retain upstream behavior. Routing and weight bytes are unchanged. This is OS-assisted read-ahead, not a dedicated direct-I/O engine or predictive next-layer loader.
+
+`moe_mmap_random` applies POSIX random-access advice to mmap-backed routed expert weight tensors. It reduces speculative adjacent-file read-ahead; explicit selected-expert prefetch can still submit reads. It has no effect on Windows or weights loaded without mmap. Neither patch guarantees faster inference; extra requests or reduced read-ahead can also hurt.
+
+Test the two independently, then together. From the project root, select only the experiment being measured (the complete selection is explicit):
+
+```sh
+./configure.py --enable moe_expert_prefetch
+# Alternative: --enable moe_mmap_random
+# Combined: --enable moe_expert_prefetch moe_mmap_random
+cmake -S llama.cpp -B llama.cpp/build -DCMAKE_BUILD_TYPE=Release -DGGML_VULKAN=ON
+cmake --build llama.cpp/build -j4 --target llama-server
+```
+
+Run with `--cpu-moe --moe-cache-mib 0 --load-mode mmap --no-repack -ngl all`, and compare the same prompt and generation length against `./configure.py --none` at the same upstream pin. Stop inference before switching patches or rebuilding its libraries. Measure prompt and generation rates separately, SSD bytes read, memory use, and (when enabled) expert-cache hits. Evaluate MTP separately so acceptance and draft memory use do not confound the paging comparison. `--all` includes both experiments. See [local validation and measured limits](docs/moe-ssd-validation.md).
+
 ## EmeraldMTP source-fragment speculation
 
 `emerald_mtp` is an independent experimental patch. It proposes continuations from exact token fragments in imported text and learned conversations. The target model verifies proposals through upstream speculative sampling, including grammar constraints. It does not add files to the model context or train model weights.

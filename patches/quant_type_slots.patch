@@ -1,5 +1,5 @@
 diff --git a/ggml/include/ggml.h b/ggml/include/ggml.h
-index 224bdef927ac90bfa07ee39db3247b7bac4f14ec..51c680c30e1a2761b1e894d71f1eae6bf1e79c9d 100644
+index d62a631043a3745882dba3333004cb92cb75a7c6..15d350104258152521cc5257e7259a7c7b5ff6e3 100644
 --- a/ggml/include/ggml.h
 +++ b/ggml/include/ggml.h
 @@ -430,7 +430,7 @@ extern "C" {
