@@ -81,6 +81,33 @@ cmake --build llama.cpp/build -j4 --target llama-server
 
 Run with `--cpu-moe --moe-cache-mib 0 --load-mode mmap --no-repack -ngl all`, and compare the same prompt and generation length against `./configure.py --none` at the same upstream pin. Stop inference before switching patches or rebuilding its libraries. Measure prompt and generation rates separately, SSD bytes read, memory use, and (when enabled) expert-cache hits. Evaluate MTP separately so acceptance and draft memory use do not confound the paging comparison. `--all` includes both experiments. See [local validation and measured limits](docs/moe-ssd-validation.md).
 
+## Strata patch
+
+The experimental `strata` patch uses llama.cpp's decayed expert-use history to predict misses in the next layer. A background worker issues buffered positional reads (`pread`) against the GGUF shards to bring the predicted weights into the OS page cache. It uses at most 16 MiB of expert weight ranges per submission and drops new submissions while busy. Platforms or shards without a usable positional-read handle use the existing advisory prefetch path. Actual routing, cache replacement, and demand fetches follow the existing inference path. The design was inspired by the expert prefetch work of Niko1221 and the Strata contributors. [Strata engine details](https://github.com/Niko1221/Strata/blob/main/docs/DETAILS.md)
+
+```sh
+./configure.py --enable moe_expert_prefetch strata
+# Rebuild llama-server, then choose an expert cache that fits your GPU.
+llama.cpp/build/bin/llama-server --strata -m model.gguf \
+  -ngl all --cpu-moe --moe-cache-mib 1024 --fit off --load-mode mmap --no-repack -c 4096
+```
+
+Pass `--strata` to enable lookahead at runtime. It requires the GPU MoE cache and file-mapped expert weights. It runs for cache-backed microbatches of at most eight tokens after the next layer has routing history. The optional `moe_mmap_random` patch can be selected alongside it. At verbosity `-lv 4`, the worker reports bytes returned by `pread`, advisory fallback ranges, and busy submissions skipped when the context shuts down. Bytes returned include page-cache hits. A wrong prediction can increase disk reads.
+
+Use `--moe-cache-mib auto` in place of a numeric budget to tune the GPU expert cache before the server becomes ready. Auto uses the configured context size and tests 1024, 2048, 4096, and 8192 MiB where reported GPU memory permits. It warms each candidate with a short fixed token sequence, then times a repeat and keeps the smaller size when a larger one is less than about 5% faster. It logs the probes and selected budget. Startup takes longer, and the result reflects a short, warmed decode workload. For the SSD-backed configuration above, keep the explicit offload and mmap flags.
+
+## Strata expert profile
+
+Select `strata_expert_profile` to learn which experts are used across server runs and preload the GPU cache from those counts. The patch depends on `strata` and takes inspiration from Strata's expert residency profiles. [Strata engine details](https://github.com/Niko1221/Strata/blob/main/docs/DETAILS.md)
+
+```sh
+./configure.py --enable moe_expert_prefetch strata strata_expert_profile
+# Rebuild llama-server, then add this option to your working Strata command.
+# --strata-expert-profile ./strata-experts.bin
+```
+
+Use the same profile file on successive launches. The server learns per-layer counts from cache-backed routing during requests, saves periodically and on clean shutdown, and loads the highest-ranked experts that fit before serving requests on the next launch. Use `-ub 8` if you want short prompt chunks to contribute to the profile. A missing file starts with empty counts. The binary snapshot uses an exclusive writer lock and atomic replacement. It stores counts, with shard paths, sizes, and modification times used to identify the checkpoint. Each model needs its own profile file. An invalid, mismatched, or locked profile is skipped with a warning. Preloading moves some expert I/O to startup, and gains depend on how often later requests reuse those experts. Startup auto-tuning probes use their own contexts without the profile.
+
 ## EmeraldMTP source-fragment speculation
 
 `emerald_mtp` is an independent experimental patch. It proposes continuations from exact token fragments in imported text and learned conversations. The target model verifies proposals through upstream speculative sampling, including grammar constraints. It does not add files to the model context or train model weights.

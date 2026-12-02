@@ -1,0 +1,726 @@
+diff --git a/common/arg.cpp b/common/arg.cpp
+index bc531c8e6c43aee3b4afb4fad35bf40cc1ec95ed..c524e7a4d517da24894d5ca937a78555724600cc 100644
+--- a/common/arg.cpp
++++ b/common/arg.cpp
+@@ -2784,6 +2784,16 @@ common_params_context common_params_parser_init(common_params & params, llama_ex
+             params.strata = true;
+         }
+     ));
++    add_opt(common_arg(
++        {"--strata-expert-profile"}, "FILE",
++        "learn and preload GPU experts using a persistent binary profile (requires --strata and a GPU MoE cache)",
++        [](common_params & params, const std::string & path) {
++            if (path.empty()) {
++                throw std::invalid_argument("expert profile path must not be empty");
++            }
++            params.strata_expert_profile = path;
++        }
++    ).set_examples({LLAMA_EXAMPLE_SERVER}));
+     add_opt(common_arg(
+         {"-ncffn", "--n-cpu-ffn"}, "N",
+         "keep the dense FFN weights of the first N layers in the CPU\n"
+diff --git a/common/common.cpp b/common/common.cpp
+index 9e6843a7fae2f94ce2b746f97daf90f9db71085d..8ec0f9802df21faa39e93c781be24636c0c96fe1 100644
+--- a/common/common.cpp
++++ b/common/common.cpp
+@@ -1285,6 +1285,7 @@ static size_t common_tune_moe_cache(llama_model * model, llama_context_params cp
+ 
+     cparams.samplers = nullptr;
+     cparams.n_samplers = 0;
++    cparams.strata_expert_profile = nullptr;
+     cparams.moe_cache_size = 0;
+ 
+     size_t limit = 8192;
+@@ -1886,6 +1887,7 @@ struct llama_context_params common_context_params_to_llama(const common_params &
+ 
+     cparams.moe_cache_size      = params.moe_cache_size;
+     cparams.strata = params.strata;
++    cparams.strata_expert_profile = params.strata_expert_profile.empty() ? nullptr : params.strata_expert_profile.c_str();
+     cparams.moe_cache_cpu_share = params.moe_cache_cpu_share;
+ 
+     return cparams;
+diff --git a/common/common.h b/common/common.h
+index 477a3d2f357b0aeae367d7a79810b3e73acdefe4..55b50ddd86c0cfe1dcb39f763dbeb327a6680365 100644
+--- a/common/common.h
++++ b/common/common.h
+@@ -619,6 +619,7 @@ struct common_params {
+     size_t moe_cache_size      = 0;    // GPU cache size in bytes for the MoE experts kept in the CPU, split among the GPUs like the layers
+     bool   moe_cache_auto = false;     // select the GPU cache budget with startup decode probes
+     bool   strata = false;
++    std::string strata_expert_profile;
+     float  moe_cache_cpu_share = 0.0f; // share of the MoE cache misses computed on the CPU instead of uploaded
+ 
+     common_conversation_mode conversation_mode = COMMON_CONVERSATION_MODE_AUTO;
+diff --git a/common/speculative.cpp b/common/speculative.cpp
+index db54aef53086e233256d48e18463d519776adb4b..e5cfdacdb0319ade8ad38cce27d0d4d6bcb45586 100644
+--- a/common/speculative.cpp
++++ b/common/speculative.cpp
+@@ -3197,6 +3197,7 @@ common_params common_base_params_to_speculative(const common_params & params) {
+ 
+     // the MoE cache is only used by the target context
+     result.moe_cache_size = 0;
++    result.strata_expert_profile.clear();
+ 
+     // dflash/dspark decode the whole noise block in a single pass and sample every block position on the backend
+     // TODO: refactor such properties to be announced by the speculative types
+diff --git a/include/llama.h b/include/llama.h
+index 521d25095890424a7e0d9299158bad721d7c9c74..b57a29d08e1454d0b8f1a74cdc31fc81bb1457e0 100644
+--- a/include/llama.h
++++ b/include/llama.h
+@@ -408,6 +408,7 @@ extern "C" {
+ 
+         size_t moe_cache_size;      // device cache in bytes for the experts kept in host memory, split among the devices like the layers, 0 = disabled [EXPERIMENTAL]
+         bool   strata; // enable MoE expert lookahead
++        const char * strata_expert_profile; // optional file used to preload the GPU expert cache
+         float  moe_cache_cpu_share; // share of the MoE cache misses computed on the CPU instead of uploaded, 0 = all uploaded [EXPERIMENTAL]
+ 
+         // Abort callback
+diff --git a/src/llama-context.cpp b/src/llama-context.cpp
+index cff4caa08259911e0030ace550fb948c0aae25fa..7a65938794bb13c0a60e4220cb7918eb53a3849c 100644
+--- a/src/llama-context.cpp
++++ b/src/llama-context.cpp
+@@ -624,7 +624,7 @@ llama_context::llama_context(
+         }
+ 
+         if (cparams.moe_cache_size > 0) {
+-            moe_cache = std::make_unique<llama_moe_cache>(model, model.no_alloc(), backend_ptrs, backend_buft, cparams.moe_cache_size, cparams.moe_cache_cpu_share, cparams.strata);
++            moe_cache = std::make_unique<llama_moe_cache>(model, model.no_alloc(), backend_ptrs, backend_buft, cparams.moe_cache_size, cparams.moe_cache_cpu_share, cparams.strata, params.strata_expert_profile);
+         }
+ 
+         sched_reserve();
+@@ -963,6 +963,16 @@ void llama_context::sched_reserve() {
+             __func__, (t_end_us - t_start_us)/1000.0, ggml_backend_sched_get_n_copies(sched.get()));
+ }
+ 
++void llama_context::start_strata_expert_profile() {
++    if (moe_cache) {
++        moe_cache->start_expert_profile();
++    }
++}
++
++void llama_strata_expert_profile_start(llama_context * ctx) {
++    ctx->start_strata_expert_profile();
++}
++
+ void llama_context::synchronize() {
+     if (!sched) {
+         return;
+@@ -4449,6 +4459,7 @@ llama_context_params llama_context_default_params() {
+         /*.type_v                      =*/ GGML_TYPE_F16,
+         /*.moe_cache_size              =*/ 0,
+         /*.strata                      =*/ false,
++        /*.strata_expert_profile       =*/ nullptr,
+         /*.moe_cache_cpu_share         =*/ 0.0f,
+         /*.abort_callback              =*/ nullptr,
+         /*.abort_callback_data         =*/ nullptr,
+diff --git a/src/llama-context.h b/src/llama-context.h
+index 3e3921c7df283783b44b82d81ce06cc4d0f8282b..216977d44c8c49b4ccad332c740958553436355d 100644
+--- a/src/llama-context.h
++++ b/src/llama-context.h
+@@ -59,6 +59,7 @@ struct llama_context {
+     void sched_reserve();
+ 
+     void synchronize();
++    void start_strata_expert_profile();
+ 
+     const llama_model   & get_model()   const;
+     const llama_cparams & get_cparams() const;
+diff --git a/src/llama-ext.h b/src/llama-ext.h
+index a77b2f40948a287b9d839f8c1cdc6dd0ed950561..fd4aa64f42b706c147a2c43186db51ae32da4e65 100644
+--- a/src/llama-ext.h
++++ b/src/llama-ext.h
+@@ -109,6 +109,8 @@ struct llama_device_memory_data {
+ // TODO: convert to C-style data structure
+ using llama_memory_breakdown = std::map<ggml_backend_buffer_type_t, llama_memory_breakdown_data>;
+ 
++LLAMA_API void llama_strata_expert_profile_start(struct llama_context * ctx);
++
+ LLAMA_API int32_t llama_model_n_expert (const struct llama_model * model);
+ LLAMA_API int32_t llama_model_n_devices(const struct llama_model * model);
+ 
+diff --git a/src/llama-model-loader.cpp b/src/llama-model-loader.cpp
+index 83c8c042ba484b26f8295f1c19457ab210e896b3..99255a669071a131e4560fbe659fb3b803b224bd 100644
+--- a/src/llama-model-loader.cpp
++++ b/src/llama-model-loader.cpp
+@@ -582,6 +582,7 @@ llama_model_loader::llama_model_loader(
+         llm_kv = LLM_KV(llm_arch_from_string(arch_name));
+ 
+         files.emplace_back(new llama_file(fname.c_str(), "rb", use_direct_io));
++        source_paths.push_back(fname);
+         contexts.emplace_back(ctx);
+ 
+         // Save tensors data offset of the main file.
+@@ -712,6 +713,7 @@ llama_model_loader::llama_model_loader(
+             }
+ 
+             files.emplace_back(new llama_file(fname_split, "rb", use_direct_io));
++            source_paths.emplace_back(fname_split);
+             contexts.emplace_back(std::move(ctx_ptr));
+             if (idx < n_backbone) {
+                 n_backbone_files = files.size();
+diff --git a/src/llama-model-loader.h b/src/llama-model-loader.h
+index e2db7395bcf7db282b8b34d744a65b9ed9e1292d..b15ebdbb58b37f163438625bdb65b320739ce55e 100644
+--- a/src/llama-model-loader.h
++++ b/src/llama-model-loader.h
+@@ -117,6 +117,7 @@ struct llama_model_loader {
+     } lazy;
+ 
+     llama_files files;
++    std::vector<std::string> source_paths;
+     llama_ftype ftype;
+     llama_fver  fver;
+ 
+diff --git a/src/llama-model.cpp b/src/llama-model.cpp
+index 2630bd71df07789779cfbfcc74cde05045120e55..16eab26cbca0295146b7b897096e65b7233018cc 100644
+--- a/src/llama-model.cpp
++++ b/src/llama-model.cpp
+@@ -1452,6 +1452,7 @@ struct llama_model::impl {
+ 
+     // model memory mapped files
+     llama_mmaps mappings;
++    std::vector<std::string> source_paths;
+ 
+     // objects representing data potentially being locked in memory
+     llama_mlocks mlock_bufs;
+@@ -1830,6 +1831,7 @@ void llama_model_base::load_prec_policy(llama_model_loader & ml) {
+ }
+ 
+ bool llama_model_base::load_tensors(llama_model_loader & ml) {
++    pimpl->source_paths = ml.source_paths;
+     const auto & split_mode   = params.split_mode;
+     const bool use_mlock      = params.load_mode == LLAMA_LOAD_MODE_MLOCK || params.load_mode == LLAMA_LOAD_MODE_MMAP_MLOCK;
+     const auto & tensor_split = params.tensor_split;
+@@ -2918,6 +2920,10 @@ bool llama_model::has_tensor_overrides() const {
+     return pimpl->has_tensor_overrides;
+ }
+ 
++const std::vector<std::string> & llama_model::source_paths() const {
++    return pimpl->source_paths;
++}
++
+ const llama_mmap * llama_model::get_tensor_mapping(const ggml_tensor * tensor) const {
+     if (tensor->data) {
+         for (const auto & mapping : pimpl->mappings) {
+diff --git a/src/llama-model.h b/src/llama-model.h
+index 74ecfa8fcab7336d54ce230dbc8fec53d188a636..1a60534ef4865f83d27e63c8b4c66cb4fa9cd688 100644
+--- a/src/llama-model.h
++++ b/src/llama-model.h
+@@ -1041,6 +1041,7 @@ struct llama_model {
+     bool has_tensor_overrides() const;
+ 
+     const struct ggml_tensor * get_tensor(const char * name) const;
++    const std::vector<std::string> & source_paths() const;
+     const llama_mmap * get_tensor_mapping(const ggml_tensor * tensor) const;
+ 
+     // the RoPE of a layer, used by both the model graph and the K-shift
+diff --git a/src/llama-moe-cache.cpp b/src/llama-moe-cache.cpp
+index 10383fc5306acdac1b06115a7c4bdbf9b9766ad0..1719d9078515cfe64d017b53fca1aff9689a27d1 100644
+--- a/src/llama-moe-cache.cpp
++++ b/src/llama-moe-cache.cpp
+@@ -1,4 +1,5 @@
+ #include "llama-moe-cache.h"
++#include "llama-moe-profile.h"
+ 
+ #include "llama-graph.h"
+ #include "llama-impl.h"
+@@ -506,8 +507,12 @@ struct llama_moe_cache::impl {
+     // views used by copy_experts
+     ggml_context_ptr ctx_views;
+     std::unique_ptr<strata_prefetch_worker> strata_worker;
++    std::unique_ptr<llama_moe_profile> profile;
++    size_t profile_experts = 0;
++    size_t profile_updates = 0;
++    bool profile_learning = false;
+ 
+-    impl(const llama_model & model, bool no_alloc, const std::vector<ggml_backend_t> & backends, const std::vector<ggml_backend_buffer_type_t> & bufts, size_t size, float cpu_share, bool strata) :
++    impl(const llama_model & model, bool no_alloc, const std::vector<ggml_backend_t> & backends, const std::vector<ggml_backend_buffer_type_t> & bufts, size_t size, float cpu_share, bool strata, const char * profile_path) :
+             n_expert_used(model.hparams.n_expert_used_max()), layers(model.layers.size()), cpu_share(std::clamp(cpu_share, 0.0f, 1.0f)) {
+         const bool use_strata = strata && !no_alloc;
+         for (size_t i = 0; i < backends.size(); ++i) {
+@@ -836,6 +841,24 @@ struct llama_moe_cache::impl {
+             }
+         }
+ 
++        if (use_strata && profile_path) {
++            try {
++                profile_experts = model.hparams.n_expert;
++                for (const auto & g : groups) {
++                    if (size_t(g.lru.n_expert) > profile_experts) {
++                        throw std::runtime_error("profile does not support this expert layout");
++                    }
++                }
++                const auto identity = llama_moe_profile::model_identity(model.source_paths());
++                profile = std::make_unique<llama_moe_profile>(profile_path, identity, layers.size()*profile_experts);
++            } catch (const std::exception & e) {
++                LLAMA_LOG_WARN("Strata expert profile disabled: %s\n", e.what());
++            }
++            if (profile) {
++                preload_profile();
++            }
++        }
++
+         if (use_strata && std::any_of(layers.begin(), layers.end(), [](const layer & l) { return !l.strata_weights.empty(); })) {
+             try {
+                 strata_worker = std::make_unique<strata_prefetch_worker>();
+@@ -846,6 +869,108 @@ struct llama_moe_cache::impl {
+         }
+     }
+ 
++    static void prefetch_experts(const layer & l, const std::vector<moe_cache_lru::fill> & fills) {
++        // Prefetch only misses, across all projections, before the first upload.
++        // Keep host pages of GPU hits reclaimable under memory pressure.
++        llama_memory_ranges ranges;
++        for (const ggml_tensor * w : l.experts) {
++            for (const auto & fill : fills) {
++                ranges.push_back({ (const uint8_t *) w->data + fill.expert*w->nb[2], w->nb[2] });
++            }
++        }
++        llama_prefetch(std::move(ranges));
++    }
++
++    static size_t upload_experts(ggml_backend_t backend, const layer & l, group & g,
++            const std::vector<moe_cache_lru::fill> & fills) {
++        // upload the missing experts, consecutive experts going to consecutive slots are uploaded together
++        size_t bytes = 0;
++        for (size_t ip = 0; ip < l.experts.size(); ++ip) {
++            const ggml_tensor * w    = l.experts[ip];
++            ggml_tensor       * bank = g.banks[ip];
++            const size_t expert_size = w->nb[2];
++            for (size_t i = 0; i < fills.size();) {
++                size_t n = 1;
++                while (i + n < fills.size() && fills[i + n].expert == fills[i].expert + (int32_t) n && fills[i + n].slot == fills[i].slot + (int32_t) n) {
++                    n++;
++                }
++                ggml_backend_tensor_set_async(backend, bank, (const uint8_t *) w->data + fills[i].expert*expert_size, fills[i].slot*expert_size, n*expert_size);
++                bytes += n*expert_size;
++                for (int k = 0; k < LLAMA_MOE_CACHE_SCALE_COUNT; ++k) {
++                    if (ggml_tensor * scale_bank = g.scale_banks[ip][k]) {
++                        const int64_t rows = g.scale_rows[ip][k];
++                        const size_t scale_size = rows*sizeof(float);
++                        ggml_backend_tensor_set_async(backend, scale_bank, l.scales[ip][k].data() + fills[i].expert*rows, fills[i].slot*scale_size, n*scale_size);
++                        bytes += n*scale_size;
++                    }
++                }
++                i += n;
++            }
++        }
++
++        return bytes;
++    }
++
++    void preload_profile() {
++        size_t loaded = 0;
++        size_t bytes = 0;
++        for (group & g : groups) {
++            std::vector<std::pair<uint64_t, int32_t>> ranked;
++            auto & lru = g.lru;
++            for (const int32_t il : g.layers) {
++                for (int32_t expert = 0; expert < lru.n_expert; ++expert) {
++                    const uint64_t count = profile->get(size_t(il)*profile_experts + expert);
++                    if (count != 0) {
++                        ranked.emplace_back(count, lru.make_key(il, expert));
++                    }
++                }
++            }
++            const size_t n = std::min(ranked.size(), size_t(g.n_slots));
++            std::partial_sort(ranked.begin(), ranked.begin() + n, ranked.end(), std::greater<>());
++            ranked.resize(n);
++            if (n != 0) {
++                LLAMA_LOG_INFO("Strata expert profile: preloading %zu experts across %zu layers\n", n, g.layers.size());
++            }
++            // Upload by layer and expert so file reads have some locality.
++            std::vector<std::vector<moe_cache_lru::fill>> by_layer(layers.size());
++            for (size_t i = n; i > 0; --i) {
++                const int32_t key = ranked[i - 1].second;
++                const int32_t il = lru.key_layer(key);
++                const int32_t e = lru.key_expert(key);
++                const int32_t slot = lru.n_filled++;
++                lru.key_of[slot] = key;
++                lru.slot_map[il][e] = slot;
++                lru.use(il, key);
++                lru.move(slot, lru.class_of(key));
++                by_layer[il].push_back({ e, slot });
++            }
++            auto * backend = devices[g.id].backend;
++            for (const int32_t il : g.layers) {
++                auto & fills = by_layer[il];
++                if (fills.empty()) {
++                    continue;
++                }
++                std::sort(fills.begin(), fills.end(), [](const auto & a, const auto & b) { return a.expert < b.expert; });
++                prefetch_experts(layers[il], fills);
++                bytes += upload_experts(backend, layers[il], g, fills);
++                ggml_backend_synchronize(backend);
++                loaded += fills.size();
++                LLAMA_LOG_DEBUG("Strata expert profile: loaded layer %d (%zu experts)\n", il, fills.size());
++            }
++        }
++        LLAMA_LOG_INFO("Strata expert profile: preloaded %zu experts (%.2f MiB)\n", loaded, bytes / (1024.0 * 1024.0));
++    }
++
++    void save_profile() {
++        if (profile) {
++            try {
++                profile->save();
++            } catch (const std::exception & e) {
++                LLAMA_LOG_WARN("Strata expert profile: %s\n", e.what());
++            }
++        }
++    }
++
+     // Use the target layer's decayed routing history to warm file pages early,
+     // so it never supplies IDs to the model or updates the cache's policy.
+     void strata_lookahead(int32_t il, int64_t n_tokens) {
+@@ -929,6 +1054,7 @@ struct llama_moe_cache::impl {
+     }
+ 
+     ~impl() {
++        save_profile();
+         log_stats();
+         if (trace != nullptr) {
+             fclose(trace);
+@@ -1066,6 +1192,16 @@ struct llama_moe_cache::impl {
+             write_trace(il, n_used);
+         }
+ 
++        if (profile_learning) {
++            for (const int32_t expert : ids) {
++                GGML_ASSERT(expert >= 0 && size_t(expert) < profile_experts);
++                profile->observe(size_t(il)*profile_experts + expert);
++            }
++            if (++profile_updates % 4096 == 0) {
++                save_profile();
++            }
++        }
++
+         // part of the misses is computed on the CPU once the cache is full, the carry keeps the share right on average
+         const uint32_t share_q = has_cpu && g.lru.n_filled == g.lru.n_slots ? cpu_share_q : 0;
+         auto n_cpu = [&](size_t n_miss) {
+@@ -1089,41 +1225,10 @@ struct llama_moe_cache::impl {
+             }
+         }
+ 
+-        // Prefetch only misses, across all projections, before the first upload.
+-        // Keep host pages of GPU hits reclaimable under memory pressure.
+-        llama_memory_ranges ranges;
+-        for (const ggml_tensor * w : l.experts) {
+-            for (const auto & fill : fills) {
+-                ranges.push_back({ (const uint8_t *) w->data + fill.expert*w->nb[2], w->nb[2] });
+-            }
+-        }
+-        llama_prefetch(std::move(ranges));
++        prefetch_experts(l, fills);
+         strata_lookahead(il, n_tokens);
+ 
+-        // upload the missing experts, consecutive experts going to consecutive slots are uploaded together
+-        size_t bytes = 0;
+-        for (size_t ip = 0; ip < l.experts.size(); ++ip) {
+-            const ggml_tensor * w    = l.experts[ip];
+-            ggml_tensor       * bank = g.banks[ip];
+-            const size_t expert_size = w->nb[2];
+-            for (size_t i = 0; i < fills.size();) {
+-                size_t n = 1;
+-                while (i + n < fills.size() && fills[i + n].expert == fills[i].expert + (int32_t) n && fills[i + n].slot == fills[i].slot + (int32_t) n) {
+-                    n++;
+-                }
+-                ggml_backend_tensor_set_async(backend, bank, (const uint8_t *) w->data + fills[i].expert*expert_size, fills[i].slot*expert_size, n*expert_size);
+-                bytes += n*expert_size;
+-                for (int k = 0; k < LLAMA_MOE_CACHE_SCALE_COUNT; ++k) {
+-                    if (ggml_tensor * scale_bank = g.scale_banks[ip][k]) {
+-                        const int64_t rows = g.scale_rows[ip][k];
+-                        const size_t scale_size = rows*sizeof(float);
+-                        ggml_backend_tensor_set_async(backend, scale_bank, l.scales[ip][k].data() + fills[i].expert*rows, fills[i].slot*scale_size, n*scale_size);
+-                        bytes += n*scale_size;
+-                    }
+-                }
+-                i += n;
+-            }
+-        }
++        const size_t bytes = upload_experts(backend, l, g, fills);
+ 
+         stats & st = ids.size() <= (size_t) 8*n_expert_used ? stats_small : stats_large;
+         st.hits   += n_hit;
+@@ -1154,12 +1259,16 @@ struct llama_moe_cache::impl {
+     }
+ };
+ 
+-llama_moe_cache::llama_moe_cache(const llama_model & model, bool no_alloc, const std::vector<ggml_backend_t> & backends, const std::vector<ggml_backend_buffer_type_t> & bufts, size_t size, float cpu_share, bool strata) :
+-    pimpl(new impl(model, no_alloc, backends, bufts, size, cpu_share, strata)) {
++llama_moe_cache::llama_moe_cache(const llama_model & model, bool no_alloc, const std::vector<ggml_backend_t> & backends, const std::vector<ggml_backend_buffer_type_t> & bufts, size_t size, float cpu_share, bool strata, const char * profile_path) :
++    pimpl(new impl(model, no_alloc, backends, bufts, size, cpu_share, strata, profile_path)) {
+ }
+ 
+ llama_moe_cache::~llama_moe_cache() = default;
+ 
++void llama_moe_cache::start_expert_profile() {
++    pimpl->profile_learning = pimpl->profile != nullptr;
++}
++
+ ggml_tensor * llama_moe_cache::get_experts(const ggml_tensor * w) const {
+     return pimpl->get_experts(w);
+ }
+diff --git a/src/llama-moe-cache.h b/src/llama-moe-cache.h
+index e44515b04b1a6ac0f85e8c7fd842d49ccd8881cb..ee045162dc1e1fe783873d9a3d47f8dd471094eb 100644
+--- a/src/llama-moe-cache.h
++++ b/src/llama-moe-cache.h
+@@ -42,7 +42,8 @@ class llama_moe_cache {
+ public:
+     // backends are all the backends of the context, each GPU gets its own cache of the given size for the layers assigned to it
+     // cpu_share is the share of the misses computed on the CPU instead of uploaded
+-    llama_moe_cache(const llama_model & model, bool no_alloc, const std::vector<ggml_backend_t> & backends, const std::vector<ggml_backend_buffer_type_t> & bufts, size_t size, float cpu_share, bool strata);
++    llama_moe_cache(const llama_model & model, bool no_alloc, const std::vector<ggml_backend_t> & backends, const std::vector<ggml_backend_buffer_type_t> & bufts, size_t size, float cpu_share, bool strata, const char * profile_path);
++    void start_expert_profile();
+     ~llama_moe_cache();
+ 
+     // the experts of w in the cache, nullptr if w is not cached
+diff --git a/src/llama-moe-profile.h b/src/llama-moe-profile.h
+new file mode 100644
+index 0000000000000000000000000000000000000000..6b4828ce83840c713a4a157eaa476e716a2ee671
+--- /dev/null
++++ b/src/llama-moe-profile.h
+@@ -0,0 +1,206 @@
++#pragma once
++
++// A bounded, per-model snapshot of observed expert counts. The separate lock
++// stays held across replacement of the data file, as in EmeraldMTP.
++#include <chrono>
++#include <cstdint>
++#include <filesystem>
++#include <fstream>
++#include <limits>
++#include <stdexcept>
++#include <string>
++#include <vector>
++
++#if defined(_WIN32)
++#ifndef NOMINMAX
++#define NOMINMAX
++#endif
++#include <windows.h>
++#else
++#include <fcntl.h>
++#include <sys/file.h>
++#include <unistd.h>
++#endif
++
++class llama_moe_profile {
++public:
++    llama_moe_profile(const std::string & path, uint64_t identity, size_t count) :
++        path(std::filesystem::u8path(path)), identity(identity), counts(count), lock(path) {
++        if (!std::filesystem::exists(this->path)) {
++            return;
++        }
++        std::ifstream in(this->path, std::ios::binary);
++        const uint64_t magic = read(in);
++        const uint64_t model = read(in);
++        const uint64_t entries = read(in);
++        if (magic != format || model != identity || entries != count) {
++            throw std::runtime_error("profile format or model identity does not match");
++        }
++        uint64_t checksum = identity;
++        for (auto & value : counts) {
++            value = read(in);
++            hash_word(checksum, value);
++        }
++        if (read(in) != checksum || in.peek() != std::char_traits<char>::eof()) {
++            throw std::runtime_error("invalid expert profile checksum or length");
++        }
++    }
++
++    uint64_t get(size_t index) const { return counts[index]; }
++
++    void observe(size_t index) {
++        auto & count = counts[index];
++        if (count != std::numeric_limits<uint64_t>::max()) {
++            ++count;
++            dirty = true;
++        }
++    }
++
++    void save() {
++        if (!dirty) {
++            return;
++        }
++        auto directory = path;
++        directory += ".tmp-" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count());
++        if (!std::filesystem::create_directory(directory)) {
++            throw std::runtime_error("could not create expert profile snapshot directory");
++        }
++        const snapshot_directory cleanup{directory};
++        const auto temp = directory / "profile";
++        {
++            std::ofstream out(temp, std::ios::binary);
++            write(out, format);
++            write(out, identity);
++            write(out, counts.size());
++            uint64_t checksum = identity;
++            for (const auto count : counts) {
++                write(out, count);
++                hash_word(checksum, count);
++            }
++            write(out, checksum);
++            out.close();
++            if (!out) {
++                throw std::runtime_error("could not write expert profile snapshot");
++            }
++        }
++#ifdef _WIN32
++        if (!MoveFileExW(temp.c_str(), path.c_str(), MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) {
++            throw std::runtime_error("could not replace expert profile snapshot");
++        }
++#else
++        const int fd = open(temp.c_str(), O_RDONLY | O_CLOEXEC);
++        if (fd < 0) {
++            throw std::runtime_error("could not open expert profile snapshot for sync");
++        }
++        const int synced = fsync(fd);
++        close(fd);
++        if (synced != 0) {
++            throw std::runtime_error("could not sync expert profile snapshot");
++        }
++        std::filesystem::rename(temp, path);
++#endif
++        dirty = false;
++    }
++
++    static uint64_t model_identity(const std::vector<std::string> & files) {
++        if (files.empty()) {
++            throw std::runtime_error("expert profile requires a file-backed GGUF model");
++        }
++        uint64_t hash = 14695981039346656037ull;
++        for (const auto & file : files) {
++            const auto path = std::filesystem::canonical(std::filesystem::u8path(file));
++            const auto name = path.u8string();
++            hash_word(hash, name.size());
++            for (const auto byte : name) {
++                hash_byte(hash, uint8_t(byte));
++            }
++            hash_word(hash, std::filesystem::file_size(path));
++            hash_word(hash, std::filesystem::last_write_time(path).time_since_epoch().count());
++        }
++        return hash;
++    }
++
++private:
++    struct snapshot_directory {
++        const std::filesystem::path & path;
++        ~snapshot_directory() {
++            std::error_code ec;
++            std::filesystem::remove(path / "profile", ec);
++            std::filesystem::remove(path, ec);
++        }
++    };
++
++    struct writer_lock {
++        explicit writer_lock(const std::string & path) {
++            const auto name = std::filesystem::u8path(path + ".lock");
++#ifdef _WIN32
++            handle = CreateFileW(name.c_str(), GENERIC_READ | GENERIC_WRITE, 0,
++                    nullptr, OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
++            if (handle == INVALID_HANDLE_VALUE) {
++                throw std::runtime_error("expert profile is locked or its lock file cannot be opened");
++            }
++#else
++            fd = open(name.c_str(), O_CREAT | O_RDWR | O_CLOEXEC, 0600);
++            if (fd < 0) {
++                throw std::runtime_error("could not open expert profile lock");
++            }
++            if (flock(fd, LOCK_EX | LOCK_NB) != 0) {
++                close(fd);
++                throw std::runtime_error("expert profile is locked");
++            }
++#endif
++        }
++
++        ~writer_lock() {
++#ifdef _WIN32
++            CloseHandle(handle);
++#else
++            close(fd);
++#endif
++        }
++
++        writer_lock(const writer_lock &) = delete;
++        writer_lock & operator=(const writer_lock &) = delete;
++
++#ifdef _WIN32
++        HANDLE handle;
++#else
++        int fd;
++#endif
++    };
++
++    static void hash_byte(uint64_t & hash, uint8_t value) {
++        hash = (hash ^ value) * 1099511628211ull;
++    }
++
++    static void hash_word(uint64_t & hash, uint64_t value) {
++        for (int i = 0; i < 8; ++i) {
++            hash_byte(hash, uint8_t(value >> (8*i)));
++        }
++    }
++
++    static uint64_t read(std::istream & in) {
++        uint64_t value = 0;
++        for (int i = 0; i < 8; ++i) {
++            const int byte = in.get();
++            if (byte == std::char_traits<char>::eof()) {
++                throw std::runtime_error("could not read complete expert profile");
++            }
++            value |= uint64_t(byte) << (8*i);
++        }
++        return value;
++    }
++
++    static void write(std::ostream & out, uint64_t value) {
++        for (int i = 0; i < 8; ++i) {
++            out.put(char(uint8_t(value >> (8*i))));
++        }
++    }
++
++    static constexpr uint64_t format = 0x3146525041525453ull; // "STRAPRF1" binary format tag
++    std::filesystem::path path;
++    uint64_t identity;
++    std::vector<uint64_t> counts;
++    writer_lock lock;
++    bool dirty = false;
++};
+diff --git a/tools/server/server-context.cpp b/tools/server/server-context.cpp
+index a9040260c4d82f4769c65d897c0666b68e1ce883..6b936cce2e35b49886a073899027991b57ca3d1a 100644
+--- a/tools/server/server-context.cpp
++++ b/tools/server/server-context.cpp
+@@ -17,6 +17,7 @@
+ #include "common.h"
+ #include "fit.h"
+ #include "llama.h"
++#include "../../src/llama-ext.h"
+ #include "log.h"
+ #include "sampling.h"
+ #include "speculative.h"
+@@ -1233,6 +1234,12 @@ private:
+         params_base.n_outputs_max = output_limits.total;
+         params_base.n_outputs_max_per_seq = output_limits.per_seq;
+ 
++        if (!params_base.strata_expert_profile.empty() &&
++                (!params_base.strata || (!params_base.moe_cache_auto && params_base.moe_cache_size == 0))) {
++            SRV_ERR("%s", "--strata-expert-profile requires --strata and a GPU MoE cache\n");
++            return false;
++        }
++
+         const bool has_mmproj = !params.mmproj.path.empty();
+         const bool has_draft = params.speculative.has_dft();
+         const bool spec_mtp = std::find(params_base.speculative.types.begin(),
+@@ -1650,8 +1657,12 @@ private:
+         // propagate new defaults back to caller
+         params = params_base;
+ 
++        if (!is_resume && !init()) {
++            return false;
++        }
++        llama_strata_expert_profile_start(ctx_tgt);
+         if (!is_resume) {
+-            return init();
++            return true;
+         }
+ 
+         if (callback_state) {

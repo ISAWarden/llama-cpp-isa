@@ -48,6 +48,16 @@
     {
       "name": "moe_mmap_random",
       "description": "Experimental POSIX random-access advice for mmap-backed routed expert weights"
+    },
+    {
+      "name": "strata",
+      "description": "Strata patch: experimental routing-history lookahead for mmap-backed MoE experts",
+      "requires": ["moe_expert_prefetch"]
+    },
+    {
+      "name": "strata_expert_profile",
+      "description": "Strata expert profile: persistent per-layer routing counts and GPU expert cache preload",
+      "requires": ["strata"]
     }
   ]
 }
