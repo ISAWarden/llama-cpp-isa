@@ -1139,7 +1139,7 @@ jobs:
         overwrite: true
     permissions:
       contents: read
-    timeout-minutes: 180
+    timeout-minutes: ${{ matrix.arch == 'arm64' && 360 || 180 }}
   windows-sycl:
     runs-on: windows-2022
     defaults:
