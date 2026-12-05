@@ -6787,7 +6787,7 @@ index 4830186d8..4e55302df 100644
              get_rows_sycl<QK_MXFP4, 2, dequantize_mxfp4>(ctx, dst->src[0], dst->src[1], dst, (const float *)dst->src[0]->data,
              src1_i32, (float *)dst->data, ctx.stream());
 diff --git a/ggml/src/ggml-sycl/ggml-sycl.cpp b/ggml/src/ggml-sycl/ggml-sycl.cpp
-index 6fd21909a..f58d7085a 100644
+index 6fd21909a..58410ffb4 100644
 --- a/ggml/src/ggml-sycl/ggml-sycl.cpp
 +++ b/ggml/src/ggml-sycl/ggml-sycl.cpp
 @@ -1476,6 +1476,8 @@ static int64_t get_row_rounding(ggml_type type, const std::array<float, GGML_SYC
@@ -6809,15 +6809,7 @@ index 6fd21909a..f58d7085a 100644
  #endif
  
  #if GGML_SYCL_DNNL && defined(GGML_SYCL_HAS_BF16)
-@@ -4186,6 +4189,7 @@ static void ggml_sycl_mul_mat_batched_sycl(ggml_backend_sycl_context & ctx, cons
-                                                 " : converting src1 to fp16");
- 
- #if GGML_SYCL_DNNL
-+        if (g_ggml_sycl_enable_dnn) {
-         // iterate tensor dims and find the slowest moving dim and stride
-         int last_dim=0;
-         int last_str=0;
-@@ -7508,7 +7512,7 @@ static bool do_ggml_backend_sycl_device_supports_op(ggml_backend_dev_t dev, cons
+@@ -7508,7 +7511,7 @@ static bool do_ggml_backend_sycl_device_supports_op(ggml_backend_dev_t dev, cons
                      return false;
                  }
  
@@ -6826,7 +6818,7 @@ index 6fd21909a..f58d7085a 100644
                      return false;
                  }
  
-@@ -7538,6 +7542,8 @@ static bool do_ggml_backend_sycl_device_supports_op(ggml_backend_dev_t dev, cons
+@@ -7538,6 +7541,8 @@ static bool do_ggml_backend_sycl_device_supports_op(ggml_backend_dev_t dev, cons
                      case GGML_TYPE_BF16:
                      case GGML_TYPE_F32:
                      case GGML_TYPE_Q1_0:
@@ -6835,7 +6827,7 @@ index 6fd21909a..f58d7085a 100644
                      case GGML_TYPE_MXFP4:
                      case GGML_TYPE_NVFP4:
                      case GGML_TYPE_IQ2_XXS:
-@@ -7612,6 +7618,16 @@ static bool do_ggml_backend_sycl_device_supports_op(ggml_backend_dev_t dev, cons
+@@ -7612,6 +7617,16 @@ static bool do_ggml_backend_sycl_device_supports_op(ggml_backend_dev_t dev, cons
                  ggml_type src0_type = op->src[0]->type;
                  ggml_type src1_type = op->src[1]->type;
  
@@ -6852,7 +6844,7 @@ index 6fd21909a..f58d7085a 100644
                  if (src0_type == GGML_TYPE_F16) {
                      if (src1_type == GGML_TYPE_Q2_K ||
                          src1_type == GGML_TYPE_Q3_K ||
-@@ -7671,6 +7687,8 @@ static bool do_ggml_backend_sycl_device_supports_op(ggml_backend_dev_t dev, cons
+@@ -7671,6 +7686,8 @@ static bool do_ggml_backend_sycl_device_supports_op(ggml_backend_dev_t dev, cons
  
                  if (src1_type == GGML_TYPE_F32) {
                      if (src0_type == GGML_TYPE_Q1_0 ||

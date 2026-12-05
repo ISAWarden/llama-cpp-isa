@@ -1,6 +1,18 @@
 # EmeraldMTP drafting validation
 
-## Current pin validation
+## Upstream `0a06981`
+
+Database, argument-parser, and importer tests passed. The Qwen2.5-Coder-1.5B Q8_0
+server suite passed greedy parity, stochastic grammar, deliberate rejection,
+concurrent slots, and persistence checks with `GGML_NATIVE=OFF`. Against a
+separately built pristine server with the same CPU settings, the Qwen3.5-0.8B Q4_K_M
+checkpoint test matched all greedy tokens and persisted exact learning counts
+after rejecting drafts and restoring checkpoints. With native CPU kernels,
+the automatic-drafting run diverged at generated token 30 while retaining exact
+learning counts. A one-token draft limit passed greedy parity and exercised
+checkpoint restoration on the same native build.
+
+## Upstream `45451c3`
 
 At upstream `45451c3`, the combined Release CPU build passes the database and
 argument-parser tests. The real-tokenizer importer suite passes. The server suite

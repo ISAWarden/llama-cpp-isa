@@ -1,9 +1,19 @@
 # TurboQuant KV engineering validation
 
-Current pinned upstream: `45451c366d4256f94fbc8845645e31a6b9155054`.
-Feature implementations remain selectable patches.
+## Upstream `0a06981`
 
-## Current revision verification
+All 11 patches passed selector round trips with their dependencies and as a
+combined selection. The Release CPU build with RPC enabled passed TurboQuant,
+quantization, argument parser, EmeraldMTP, and Prism fixture tests.
+
+On RADV GFX1150, the Release Vulkan build passed 10 turbo4 SET_ROWS cases,
+20 turbo4 FLASH_ATTN_EXT cases, 16 TURBO_WHT cases, and 477 Prism MUL_MAT and
+MUL_MAT_ID cases. Qwen3.5-0.8B Q4_K_M completed CPU and Vulkan smoke runs
+with `-fa on -ctk turbo4_0 -ctv turbo4_0`. A synthetic Qwen3.5 MTP-only fixture
+matched the full output head at every mapped token and returned negative
+infinity for omitted tokens across two outputs.
+
+## Upstream `45451c3`
 
 All seven maintained patches apply with their dependencies and together; all 44
 valid selections apply without conflicts. Selector feature/none and all/none
@@ -21,14 +31,12 @@ These are correctness/smoke checks; no throughput or model-quality improvement i
 
 Prism's CUDA backend compiles and links with CUDA 12.4 targeting SM75; no NVIDIA
 runtime test was available. Metal C++ device/operation files pass syntax checks,
-and attention instantiations use upstream's per-type shader libraries. Current-pin
-Mac shader compilation and runtime verification remain pending. The parent release
-workflow is regenerated from this pin, and packaging tests pass with upstream's
-separate publication workflow.
+and attention instantiations use upstream's per-type shader libraries. Mac shader
+compilation and runtime remained pending for this validation. Packaging tests
+passed with upstream's separate publication workflow.
 
 The measurements and remote build results below are from upstream
-`5202104b59ada9005db079eea43882a2b7bf5802`; they do not establish performance,
-model quality, or cross-platform compilation on the current pin.
+`5202104b59ada9005db079eea43882a2b7bf5802`.
 
 ## Environment and limits
 
