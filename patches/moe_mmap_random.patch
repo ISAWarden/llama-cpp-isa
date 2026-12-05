@@ -1,5 +1,5 @@
 diff --git a/src/llama-mmap.cpp b/src/llama-mmap.cpp
-index 02e4ede7c4d69c5792fc945b96c33e499b49c7ea..3519c6956ce1db498e11bc23ba8c0aa1be2da391 100644
+index 02e4ede7c..3519c6956 100644
 --- a/src/llama-mmap.cpp
 +++ b/src/llama-mmap.cpp
 @@ -902,6 +902,25 @@ struct llama_mmap::impl {
@@ -29,7 +29,7 @@ index 02e4ede7c4d69c5792fc945b96c33e499b49c7ea..3519c6956ce1db498e11bc23ba8c0aa1
          const ranges & lazy_ranges) : pimpl(std::make_unique<impl>(file, prefetch, numa, lazy_ranges)) {}
  llama_mmap::~llama_mmap() = default;
 diff --git a/src/llama-mmap.h b/src/llama-mmap.h
-index 39715bfc38b5bec7cb188f7faf2d5f4e0b5d1a0a..7a48ed8d863cea0b0c1d536c71aa98ae16863ab7 100644
+index 39715bfc3..7a48ed8d8 100644
 --- a/src/llama-mmap.h
 +++ b/src/llama-mmap.h
 @@ -58,6 +58,9 @@ struct llama_mmap {
@@ -43,7 +43,7 @@ index 39715bfc38b5bec7cb188f7faf2d5f4e0b5d1a0a..7a48ed8d863cea0b0c1d536c71aa98ae
  
  private:
 diff --git a/src/llama-model-loader.cpp b/src/llama-model-loader.cpp
-index 83c8c042ba484b26f8295f1c19457ab210e896b3..671011cf3c02412609012325a1e5102cabe156f5 100644
+index ca75d5830..d9c2b4369 100644
 --- a/src/llama-model-loader.cpp
 +++ b/src/llama-model-loader.cpp
 @@ -1905,6 +1905,13 @@ bool llama_model_loader::load_all_data(

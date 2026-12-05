@@ -1,8 +1,8 @@
 diff --git a/src/llama-context.cpp b/src/llama-context.cpp
-index 35308bf3eb300660f35e40bbd1fc797c7417159e..8cbe5adf546250dd32f9da1d01b33517c8635143 100644
+index 54b30f8e2..7f467f723 100644
 --- a/src/llama-context.cpp
 +++ b/src/llama-context.cpp
-@@ -3192,6 +3192,19 @@ bool llama_context::sched_copy_experts(ggml_backend_t backend, const ggml_tensor
+@@ -3239,6 +3239,19 @@ bool llama_context::sched_copy_experts(ggml_backend_t backend, const ggml_tensor
          st.ids = ids;
      }
  
@@ -23,7 +23,7 @@ index 35308bf3eb300660f35e40bbd1fc797c7417159e..8cbe5adf546250dd32f9da1d01b33517
      for (int64_t first = 0; first < n_expert; ) {
          if (!st.used[first]) {
 diff --git a/src/llama-moe-cache.cpp b/src/llama-moe-cache.cpp
-index db30860ca3e9a08ed26d4b9f928c61f17bfe8268..ae83c0667db75f1d526228d8b170258320eae253 100644
+index db30860ca..ae83c0667 100644
 --- a/src/llama-moe-cache.cpp
 +++ b/src/llama-moe-cache.cpp
 @@ -4,6 +4,7 @@

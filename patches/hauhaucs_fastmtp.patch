@@ -1,8 +1,8 @@
 diff --git a/src/models/qwen35.cpp b/src/models/qwen35.cpp
-index 542e150cbe086984aa884ae8a2eb5388ea652bb5..4b05a26a2b6f3c187ebc54e58670c459c668717c 100644
+index 129f6ddc4..f3eac0da2 100644
 --- a/src/models/qwen35.cpp
 +++ b/src/models/qwen35.cpp
-@@ -37,11 +37,20 @@ void llama_model_qwen35::load_arch_tensors(llama_model_loader & ml) {
+@@ -37,16 +37,26 @@ void llama_model_qwen35::load_arch_tensors(llama_model_loader & ml) {
      const int trunk_flags = nf.trunk;
      const int mtp_flags   = nf.mtp;
  
@@ -19,20 +19,18 @@ index 542e150cbe086984aa884ae8a2eb5388ea652bb5..4b05a26a2b6f3c187ebc54e58670c459
  
      // output
      output_norm = create_tensor(tn(LLM_TENSOR_OUTPUT_NORM, "weight"), { n_embd }, 0);
--    output = create_tensor(tn(LLM_TENSOR_OUTPUT, "weight"), { n_embd, n_vocab }, TENSOR_NOT_REQUIRED);
-+    output = create_tensor(tn(LLM_TENSOR_OUTPUT, "weight"), { n_embd, n_vocab_out }, TENSOR_NOT_REQUIRED);
  
-     // optional projection of the embeddings output
-     cls_out   = create_tensor(tn(LLM_TENSOR_CLS_OUT, "weight"), { n_embd, hparams.n_embd_out() }, TENSOR_NOT_REQUIRED);
-@@ -49,6 +58,7 @@ void llama_model_qwen35::load_arch_tensors(llama_model_loader & ml) {
+     if (has_lm_head()) {
+-        output = create_tensor(tn(LLM_TENSOR_OUTPUT, "weight"), { n_embd, n_vocab }, TENSOR_NOT_REQUIRED);
++        output = create_tensor(tn(LLM_TENSOR_OUTPUT, "weight"), { n_embd, n_vocab_out }, TENSOR_NOT_REQUIRED);
  
-     // if output is NULL, init from the input tok embed
-     if (output == NULL) {
-+        GGML_ASSERT(!d2t && "d2t draft-vocab trim requires output.weight");
-         output = create_tensor(tn(LLM_TENSOR_TOKEN_EMBD, "weight"), { n_embd, n_vocab }, TENSOR_DUPLICATED);
+         // if output is NULL, init from the input tok embed
+         if (output == NULL) {
++            GGML_ASSERT(!d2t && "d2t draft-vocab trim requires output.weight");
+             output = create_tensor(tn(LLM_TENSOR_TOKEN_EMBD, "weight"), { n_embd, n_vocab }, TENSOR_DUPLICATED);
+         }
      }
- 
-@@ -664,5 +674,21 @@ llama_model_qwen35::graph_mtp::graph_mtp(const llm_graph_params & params)
+@@ -667,5 +677,21 @@ llama_model_qwen35::graph_mtp::graph_mtp(const llm_graph_params & params)
      cur = build_lora_mm(head_w, cur);
      cb(cur, "result_output", -1);
  
