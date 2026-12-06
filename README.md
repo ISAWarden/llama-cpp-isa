@@ -24,7 +24,7 @@ For scripts:
 ```sh
 ./configure.py --list
 ./configure.py --all
-./configure.py --enable quant_type_slots turboquant turboquant_vulkan  # exact selection
+./configure.py --enable quant_type_slots prism  # exact selection
 ./configure.py --none                               # back to upstream
 ```
 
@@ -46,20 +46,11 @@ For Vulkan, add `-DGGML_VULKAN=ON` when configuring CMake. The selector does not
 | Patch | What it adds | Usage |
 | --- | --- | --- |
 | `prism` | Prism PTQ1_0/PQ2_0 weights and folded Hadamard models; CPU, CUDA/HIP, Metal, Vulkan and SYCL | `./configure.py --enable quant_type_slots prism`; [usage and validation](docs/prism.md) |
-| `quant_type_slots` | Shared private type-table capacity required by Prism and TurboQuant | Selected automatically by the interactive selector; include explicitly with CLI `--enable` |
-| `turboquant` | Experimental CPU implementations of 2/3/4-bit KV cache and TQ3_1S/TQ4_1S weight quantization | `-fa on -ctk turbo4_0 -ctv turbo4_0` |
-| `turboquant_vulkan` | Vulkan turbo4 KV storage, scalar/CM1 attention, and scaled WHT rotation; requires `turboquant` | Build with Vulkan, use `-ctk turbo4_0 -ctv turbo4_0` |
-| `turboquant_metal` | Metal turbo2/3/4 KV writes, turbo4 attention and native WHT; requires `turboquant` | Build with Metal, use `-fa on -ctk turbo4_0 -ctv turbo4_0` |
+| `quant_type_slots` | Private type-table capacity required by Prism | Selected automatically by the interactive selector; include explicitly with CLI `--enable` |
 | `emerald_mtp` | Persistent source-fragment speculation from imported text and verified conversations | `--spec-type emerald-mtp --spec-emerald-mtp-file ./emeraldmtp.bin` |
 | `hauhaucs_fastmtp` | HauhauCS FastMTP: Qwen3.5 MTP draft-vocabulary trimming and full-vocabulary logits mapping | `./configure.py --enable hauhaucs_fastmtp`; requires an MTP-only model with `d2t` and trimmed `output.weight` |
 
-Prism and TurboQuant both require `quant_type_slots`. The experimental `turbo3_0` cache uses tensor type ID 48. Upstream uses ID 43 for `f8_e4m3`. Regenerate saved `turbo3_0` KV state created with a build that used ID 43.
-
-TurboQuant provides experimental CPU reference implementations and optional Vulkan and Metal acceleration. Vulkan accelerates turbo4/turbo4 with modern scalar attention and cooperative-matrix (CM1) prefill where device and shape checks permit. A single effective attention row retains the scalar path; grouped-query decode may use CM1. WHT supports 32/64/128-element groups and optional scales; subgroup shuffles accelerate supported devices, with a shared-memory fallback. With `turboquant_metal`, Metal stores turbo2/3/4 caches using 128-element rotation groups and accelerates turbo4/turbo4 attention with equal padded K/V head sizes of 128, 256, or 512. The Metal patch includes native standalone F32 WHT for 32/64/128-element groups and optional scales. It has been run successfully on a Mac Studio. Turbo2/3 attention, mixed cache formats, and other head shapes use CPU fallback. TQ weights use CPU implementations. When a device cannot write the requested TurboQuant cache types, that layer's K/V cache is allocated on CPU. Check startup logs for actual placement; CPU fallback can reduce performance.
-
-CPU TurboQuant dot products use bounded block scratch instead of allocating per key row. SYCL and RPC conservatively reject unsupported TurboQuant operations. HIP/CUDA/MUSA do not yet have a native TurboQuant cache pipeline; AMD ROCm can therefore still place these caches on CPU. See [validation and benchmark limits](docs/turboquant-validation.md) for measured operator results and backend-specific status. `llama-bench` accepts canonical TurboQuant cache names.
-
-The release workflow compiles and links the affected shaders on its Apple Silicon runner as well as building the host code. For operation comparisons on a Mac, build `test-backend-ops` and run `test-backend-ops -b MTL0 -o SET_ROWS -p 'type_dst=turbo'` and `test-backend-ops -b MTL0 -o FLASH_ATTN_EXT -p 'type_K=turbo4_0'`.
+For quantized KV caches, use upstream cache types such as `--cache-type-k q4_0 --cache-type-v q4_0`. The pinned runtime automatically applies Hadamard rotation where the cache format and model permit it.
 
 Upstream provides an experimental GPU cache for CPU-resident MoE experts. Use `--cpu-moe --moe-cache-mib 1024`. The total MiB budget follows layer placement across GPUs and defaults to 0 (disabled). The cache requires a GPU and a MoE model and does not support tensor parallelism. Once the cache fills, `--moe-cache-cpu-share F` can compute a fraction of eligible misses on the CPU. It defaults to 0. Performance and model quality require workload-specific evaluation. See [the upstream implementation](https://github.com/ggml-org/llama.cpp/pull/29887), [multi-GPU support](https://github.com/ggml-org/llama.cpp/pull/30112), and [CPU miss handling](https://github.com/ggml-org/llama.cpp/pull/30966).
 
@@ -151,14 +142,14 @@ The ordered catalog and exact upstream revision are in `patches/series.json`. Th
 To update upstream, first disable all patches, fetch and check out the desired official revision, then update `series.json`'s `base`. Rebase the patch files in a disposable checkout, run the tests/builds, and update the parent repository's submodule pointer with `git add llama.cpp`. An upstream update can require source changes; the selector deliberately refuses to guess at conflicts.
 
 ```sh
-ctest --test-dir llama.cpp/build -R test-turbo-quant --output-on-failure
+ctest --test-dir llama.cpp/build -R 'test-arg-parser|test-quantize-fns' --output-on-failure
 ```
 
 ## GitHub release builds
 
 The **Release** workflow builds all maintained patches on the pinned upstream base. Pushes to `main` or `master` that change the submodule, patches, patch manager, or release automation publish an `isa-<run-number>-<commit>` prerelease after every platform build and packaging job succeeds. In **Actions → Release → Run workflow**, leave `create_release` unchecked for compile verification, or check it to publish. Build-only runs retain a complete `release-bundle` artifact for seven days.
 
-The matrix follows upstream's release recipes: macOS ARM64/Intel, iOS XCFramework, Linux x64/ARM64 CPU and Vulkan, Linux x64 ROCm/OpenVINO/SYCL, Linux x64/ARM64 CUDA, Android ARM64, Android/Linux ARM64 Snapdragon, Windows x64/ARM64 CPU, Windows CUDA/Vulkan/OpenCL/ROCm/OpenVINO/SYCL, and the UI. Upstream's custom s390x runner and disabled openEuler/KleidiAI builds are omitted. GPU jobs compile on hosted runners; they do not establish GPU runtime correctness or performance. All TurboQuant formats remain experimental, and only turbo4 has Vulkan acceleration.
+The matrix follows upstream's release recipes: macOS ARM64/Intel, iOS XCFramework, Linux x64/ARM64 CPU and Vulkan, Linux x64 ROCm/OpenVINO/SYCL, Linux x64/ARM64 CUDA, Android ARM64, Android/Linux ARM64 Snapdragon, Windows x64/ARM64 CPU, Windows CUDA/Vulkan/OpenCL/ROCm/OpenVINO/SYCL, and the UI. Upstream's custom s390x runner and disabled openEuler/KleidiAI builds are omitted. GPU jobs compile on hosted runners; they do not establish GPU runtime correctness or performance.
 
 A Linux preparation job uses `configure.py --all`, archives the exact patched tree including added files, and checks that `--none` restores pristine upstream. Every platform consumes that same archive. The release includes upstream-style download links, runtime packages, `SHA256SUMS`, and a manifest with the parent commit, upstream base, enabled features, and patch hashes. Publication uses a draft until all uploads complete. An already published release is left unchanged on retries.
 

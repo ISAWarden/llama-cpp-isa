@@ -57,7 +57,6 @@ def main():
              f'({base_url}/commit/{data["project_commit"]}).\n\n'
              f'Upstream base: `{data["upstream_commit"]}`.\n\n'
              f'Enabled patches: {", ".join(data["features"])}.\n\n'
-             'TurboQuant is experimental; GPU TurboQuant support is limited to turbo4 on Vulkan. '
              'MoE expert caching defaults to off. These builds do not establish performance or model-quality results.\n\n')
     Path('release-notes.md').write_text(intro + '\n'.join(lines) + '\n\n'
                                       f'[Checksums]({base_url}/releases/download/{tag}/SHA256SUMS) · '

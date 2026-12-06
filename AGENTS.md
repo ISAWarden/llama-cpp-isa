@@ -53,8 +53,6 @@ Interactive controls: arrows navigate, Space toggles, typing filters, Ctrl+A sel
 
 ## Features and implementation details
 
-- `turboquant`: experimental CPU 2/3/4-bit KV cache and TQ3_1S/TQ4_1S weights.
-- `turboquant_vulkan`: depends on `turboquant`; accelerates turbo4 KV cache and attention with WHT rotation on Vulkan. Do not assume other TurboQuant formats have GPU support.
 - Upstream MoE expert caching uses `--moe-cache-mib` for a total MiB budget split across GPUs by layer placement; default 0 disables it. It requires a GPU and a MoE model and does not support tensor parallelism. Preserve host-transfer fallback and handle entries evicted within a batch.
 - Preserve upstream quantization type IDs when adding formats. WHT rotation must be handled consistently in quantization, attention, and test comparisons. Quantization test buffers must use the actual dot-product input type's row size.
 
@@ -65,10 +63,10 @@ Build feature changes using upstream CMake:
 ```sh
 cmake -S llama.cpp -B llama.cpp/build -DCMAKE_BUILD_TYPE=Release
 cmake --build llama.cpp/build -j
-ctest --test-dir llama.cpp/build -R 'test-turbo-quant|test-arg-parser|test-quantize-fns' --output-on-failure
+ctest --test-dir llama.cpp/build -R 'test-arg-parser|test-quantize-fns' --output-on-failure
 ```
 
-Use a separate build directory with `-DGGML_VULKAN=ON` for Vulkan changes. Run relevant `test-backend-ops` cases for SET_ROWS and FLASH_ATTN_EXT on the affected backend. Check the executable's help for filtering options. Model smoke tests should use canonical cache names, e.g. `-fa on -ctk turbo4_0 -ctv turbo4_0`.
+Use a separate build directory with `-DGGML_VULKAN=ON` for Vulkan changes. Run relevant `test-backend-ops` cases for SET_ROWS and FLASH_ATTN_EXT on the affected backend. Check the executable's help for filtering options. Model smoke tests should use canonical cache names, e.g. `-fa on -ctk q4_0 -ctv q4_0`.
 
 Test patch changes with an all/none round trip in a disposable checkout or a managed checkout free of user edits, then restore the original selection. Disabling all patches should leave upstream clean. A dense-model smoke test does not validate MoE cache hits; measure performance and quality on relevant workloads before making claims.
 

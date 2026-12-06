@@ -47,7 +47,7 @@ class PackagingTest(unittest.TestCase):
         (self.root / 'ui-dist/index.html').write_text('UI fixture')
         (self.root / 'release-manifest.json').write_text(json.dumps({
             'project_commit': '123abcd' + '0' * 33,
-            'upstream_commit': '1' * 40, 'features': ['turboquant'],
+            'upstream_commit': '1' * 40, 'features': ['quant_type_slots', 'prism'],
         }))
 
     def package(self):

@@ -12,9 +12,8 @@ The patches are independent, need no other feature, and activate when selected. 
 ## Local verification
 
 - Every retained feature with its dependency closure: selector apply/none round trip passed. Both new patches individually, together, and the complete nine-feature selection passed round trips. None restored clean tracked upstream and removed patch-created files in the sandbox.
-- CPU Release build: seven tests passed (TurboQuant, argument parsing, quantization functions, EmeraldMTP persistence, Prism model fixture, PTQ element mapping, PQ row shapes).
-- Vulkan Release build: server and relevant tests built. Five tests passed (TurboQuant, argument parsing, quantization functions, EmeraldMTP, Prism model fixture).
-- Vulkan backend comparisons: 11 supported SET_ROWS cases passed; 12 unsupported cases were skipped. All 21 selected turbo4 FLASH_ATTN_EXT cases passed.
+- CPU Release build passed argument parsing, quantization functions, EmeraldMTP persistence, the Prism model fixture, PTQ element mapping, and PQ row-shape tests.
+- Vulkan Release build: server and relevant tests built. Argument parsing, quantization functions, EmeraldMTP, and the Prism model fixture passed.
 - Release workflow regenerated; drift check and both release-packaging tests passed. The new upstream standalone s390x zDNN job is excluded because it requires a custom runner, consistent with the existing fork policy.
 - Final combined build: the five CPU/common tests passed again, and the Prism folded-model fixture passed on Vulkan, including tied embeddings and PTQ1_0/PQ2_0 quantization.
 - CUDA/HIP, Metal, and SYCL were ported but not compiled or run locally. Their hardware coverage is not established by the CPU/Vulkan results. No remote build dispatch was performed.

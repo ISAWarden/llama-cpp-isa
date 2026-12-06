@@ -3,28 +3,7 @@
   "features": [
     {
       "name": "quant_type_slots",
-      "description": "Shared private quantization type table capacity for TurboQuant and Prism"
-    },
-    {
-      "name": "turboquant",
-      "description": "Experimental 2/3/4-bit KV cache and TQ3_1S/TQ4_1S weights; CPU implementation",
-      "requires": [
-        "quant_type_slots"
-      ]
-    },
-    {
-      "name": "turboquant_vulkan",
-      "description": "Vulkan turbo4 KV cache, scalar/CM1 attention, and scaled WHT acceleration",
-      "requires": [
-        "turboquant"
-      ]
-    },
-    {
-      "name": "turboquant_metal",
-      "description": "Metal turbo2/3/4 KV writes, turbo4 attention, and native WHT (Mac validation pending)",
-      "requires": [
-        "turboquant"
-      ]
+      "description": "Private quantization type table capacity for Prism"
     },
     {
       "name": "hauhaucs_fastmtp",

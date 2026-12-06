@@ -6,10 +6,9 @@ These are routing clues, not frozen APIs. Search symbols in the current pinned s
 
 | Change | Existing patch and useful surface |
 | --- | --- |
-| CPU quantization format / KV cache | `turboquant.patch`: type registration, quantize/dequantize and dot products, CPU attention, argument names, tests |
-| Dependent GPU implementation | `turboquant_vulkan.patch`: depends on `turboquant`; host pipeline selection, shader generation, SET_ROWS, flash attention and rotation |
 | Runtime option reaching backend state | Upstream `--moe-cache-mib`: common arguments/parameters → context parameters → `src/llama-moe-cache.*` |
 | Narrow model-graph optimization | `hauhaucs_fastmtp.patch`: draft-vocabulary trimming and `d2t` mapping back into the full logits vocabulary |
+| Private quantization formats | `prism.patch` and `quant_type_slots.patch` cover type registration, kernels, and tests |
 | Shared common component, executable and server lifecycle | `emerald_mtp.patch`: common library, tool CMake/install, server integration, persistent database, C++ and opt-in Python tests |
 
 Start with `rg '^diff --git' patches/<name>.patch`, then inspect relevant hunks and symbols. Avoid loading an entire large patch when a few touched paths answer the question.
@@ -18,7 +17,7 @@ Start with `rg '^diff --git' patches/<name>.patch`, then inspect relevant hunks 
 
 Changes to common arguments or parameters often need both parsing and propagation to the target context/backend; a help entry alone proves neither. For a new speculative type, inspect the enum/count assertion, name-to-type and type-to-name mappings, draft limits, implementation priority, and factory dispatch. Validate required cross-option combinations after all arguments are parsed and before model loading or large context allocation; retain defensive initialization checks. A missing model path is a useful test sentinel: the missing-parameter error must win without attempting to load the model. Help/completion should remain available for incomplete configurations. Common option visibility is scoped by `.set_examples(...)`; expose a flag only to tools that initialize and support it.
 
-CMake is a common patch collision point. During EmeraldMTP, adding tests at EOF conflicted with TurboQuant's EOF additions. Prefer a stable nearby registration block or adjust hunk placement while preserving normal context; do not add a fake dependency or globally reduce patch context to hide the conflict. Check existing `target_compile_features` before adding a redundant language requirement. New tools need normal tools registration, executable naming, links, and installation, not just a compilable source file.
+CMake is a common patch collision point, especially when multiple patches register tests at EOF. Prefer a stable nearby registration block or adjust hunk placement while preserving normal context; do not add a fake dependency or globally reduce patch context to hide the conflict. Check existing `target_compile_features` before adding a redundant language requirement. New tools need normal tools registration, executable naming, links, and installation, not just a compilable source file.
 
 ## Speculation, server state and persistence
 
@@ -34,7 +33,7 @@ Fingerprint effective tokenizer configuration, not just token count or model fil
 
 ## Kernels and performance evidence
 
-For TurboQuant-related changes, preserve upstream type IDs, rotate WHT inputs consistently in reference comparisons, and size quantization test buffers for the actual dot-product input type. Vulkan support for turbo4 does not imply support for every TurboQuant type. Test affected backend operations, not just dense generation. An MoE cache change needs actual cache hits and a workload that transfers expert weights; preserve fallback and entries evicted within a batch.
+Preserve upstream type IDs when adding quantization formats, apply rotations consistently in reference comparisons, and size quantization test buffers for the actual dot-product input type. Test affected backend operations, not just dense generation. An MoE cache change needs actual cache hits and a workload that transfers expert weights; preserve fallback and entries evicted within a batch.
 
 Use a separately built pristine baseline at the same pin. Match hardware, model/hash, backend, compiler/build flags, threads, context, batching, flash attention, sampling and grammar settings. Distinguish first requests from repeated/learned requests and separate matching fragments from unrelated text. Avoid benchmarking concurrently with your own builds or corpus indexing. Do not stop another running server merely to improve benchmark conditions; report relevant environmental limits.
 

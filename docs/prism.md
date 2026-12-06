@@ -26,8 +26,7 @@ support still depend on hardware and tensor shape. CPU fallback remains availabl
 
 Both carry a half-precision scale per 128 weights. PTQ1_0 packs ternary values in
 base 3; PQ2_0 uses two-bit symbols. Upstream `Q1_0`, `Q2_0`, and `TQ1_0` retain their
-existing IDs and layouts. `quant_type_slots` reserves the shared type-table capacity
-so Prism and TurboQuant can be selected independently or together; it adds no kernels.
+existing IDs and layouts. `quant_type_slots` reserves the type-table capacity for Prism’s private format IDs.
 
 Use compatible Prism/Bonsai GGUF files. For suitable ternary weights, the quantizer
 also accepts:
@@ -56,9 +55,7 @@ default release matrix.
 ## Validation
 
 At upstream `45451c3`, Linux x86-64 Release builds pass the quantization tests, host PTQ element-mapping
-and packed-dot tests, PQ row-shape tests, and `test-prism-model`. The combined
-selection also passes `test-turbo-quant`, `test-arg-parser`, and the Prism model test.
-Independent Prism, TurboQuant, and all/none selector round trips restore pristine upstream.
+and packed-dot tests, PQ row-shape tests, and `test-prism-model`. Prism’s dependency selection and the all/none selector round trip restore pristine upstream.
 
 On AMD Radeon Graphics (RADV GFX1150), Vulkan passes 473 filtered `MUL_MAT`,
 `MUL_MAT_ID`, and `GET_ROWS` cases for Prism types, and 49 Hadamard cases including
