@@ -1450,7 +1450,7 @@ jobs:
     - ui-build
     permissions:
       contents: read
-    timeout-minutes: 180
+    timeout-minutes: 360
   ios-xcode:
     runs-on: macos-26
     steps:

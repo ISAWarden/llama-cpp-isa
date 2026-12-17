@@ -61,8 +61,8 @@ def generate():
         if needs:
             job['needs'] = needs
         job['permissions'] = {'contents': 'read'}
-        # Allow the full Windows HIP GPU target set to finish compiling.
-        job['timeout-minutes'] = 360 if name == 'windows-rocm' else 180
+        # Allow the full Linux and Windows HIP GPU target sets to finish compiling.
+        job['timeout-minutes'] = 360 if name in ('windows-rocm', 'ubuntu-24-rocm') else 180
         if name == 'windows-cuda':
             # The ARM64 cross-build of the full CUDA target can exceed three hours.
             job['timeout-minutes'] = "${{ matrix.arch == 'arm64' && 360 || 180 }}"
