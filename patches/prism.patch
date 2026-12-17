@@ -421,43 +421,6 @@ index 4df806ce0..74ee4d3ea 100644
  void ggml_vec_dot_q4_0_q8_0(int n, float * GGML_RESTRICT s, size_t bs, const void * GGML_RESTRICT vx, size_t bx, const void * GGML_RESTRICT vy, size_t by, int nrc) {
      const int qk = QK8_0;
      const int nb = n / qk;
-diff --git a/ggml/src/ggml-cpu/arch/arm/repack.cpp b/ggml/src/ggml-cpu/arch/arm/repack.cpp
-index 31b48506f..ddccaa4a9 100644
---- a/ggml/src/ggml-cpu/arch/arm/repack.cpp
-+++ b/ggml/src/ggml-cpu/arch/arm/repack.cpp
-@@ -2713,6 +2713,24 @@ void ggml_gemv_q8_0_4x8_q8_0(int                        n,
-     ggml_gemv_q8_0_4x8_q8_0_generic(n, s, bs, vx, vy, nr, nc);
- }
- 
-+#if defined(__aarch64__) && defined(__ARM_NEON) && (defined(__ARM_FEATURE_DOTPROD) || defined(__ARM_FEATURE_MATMUL_INT8))
-+#define B1(c,s,n)  0x ## n ## c ,  0x ## n ## s
-+#define B2(c,s,n) B1(c,s,n ## c), B1(c,s,n ## s)
-+#define B3(c,s,n) B2(c,s,n ## c), B2(c,s,n ## s)
-+#define B4(c,s,n) B3(c,s,n ## c), B3(c,s,n ## s)
-+#define B5(c,s,n) B4(c,s,n ## c), B4(c,s,n ## s)
-+#define B6(c,s,n) B5(c,s,n ## c), B5(c,s,n ## s)
-+#define B7(c,s,n) B6(c,s,n ## c), B6(c,s,n ## s)
-+#define B8(c,s  ) B7(c,s,     c), B7(c,s,     s)
-+
-+static const uint64_t table_q1_signs[256] = { B8(ff, 01) };
-+
-+static inline int8x16_t ggml_q1_0_unpack_pair(uint8_t bits0, uint8_t bits1) {
-+    return vreinterpretq_s8_u8(vcombine_u8(vcreate_u8(table_q1_signs[bits0]),
-+                                           vcreate_u8(table_q1_signs[bits1])));
-+}
-+#endif
-+
- void ggml_gemv_q1_0_4x4_q8_0(int                        n,
-                              float * GGML_RESTRICT      s,
-                              size_t                     bs,
-@@ -2839,6 +2857,7 @@ void ggml_gemv_q1_0_4x8_q8_0(int                        n,
-     ggml_gemv_q1_0_4x8_q8_0_generic(n, s, bs, vx, vy, nr, nc);
- }
- 
-+
- void ggml_gemm_q4_0_4x4_q8_0(int n, float * GGML_RESTRICT s, size_t bs, const void * GGML_RESTRICT vx, const void * GGML_RESTRICT vy, int nr, int nc) {
-     const int qk = QK8_0;
-     const int nb = n / qk;
 diff --git a/ggml/src/ggml-cpu/arch/x86/cpu-feats.cpp b/ggml/src/ggml-cpu/arch/x86/cpu-feats.cpp
 index d775a0363..5a2a7836a 100644
 --- a/ggml/src/ggml-cpu/arch/x86/cpu-feats.cpp
@@ -2864,7 +2827,7 @@ index 994d637cc..910e89226 100644
  extern DECL_MMQ_CASE(GGML_TYPE_Q4_1);
 diff --git a/ggml/src/ggml-cuda/mmq-hopper-q1.cu b/ggml/src/ggml-cuda/mmq-hopper-q1.cu
 new file mode 100644
-index 000000000..b74b81d73
+index 000000000..2c7ac67b0
 --- /dev/null
 +++ b/ggml/src/ggml-cuda/mmq-hopper-q1.cu
 @@ -0,0 +1,513 @@
@@ -2872,12 +2835,12 @@ index 000000000..b74b81d73
 +// Active by default when built with GGML_CUDA_HOPPER_Q1; set GGML_HOPPER_Q1_DISABLE for standard MMQ.
 +// Not bit-identical to standard MMQ: activations use a per-128-K int8 absmax scale, coarser than q8_1's per-32.
 +
-+#include "common.cuh"
++#include "common-context.cuh"
 +
 +#include <mutex>
 +#include <unordered_map>
 +
-+// Public entry point, defined below and called from ggml-cuda.cu. Declared here
++// Public entry point, defined below and called from mm.cu. Declared here
 +// so the definition has a prior declaration (satisfies -Werror=missing-declarations).
 +bool ggml_cuda_mul_mat_q1_hopper(ggml_backend_cuda_context & ctx, const ggml_tensor * src0, const ggml_tensor * src1, ggml_tensor * dst);
 +
@@ -5191,7 +5154,7 @@ index a61798111..f42f6eaf4 100644
  void dequantize_q4_0(device const block_q4_0 * xb, short il, thread type4x4 & reg) {
      device const uint16_t * qs = ((device const uint16_t *)xb + 1);
 diff --git a/ggml/src/ggml-metal/kernels/mul_mm.metal b/ggml/src/ggml-metal/kernels/mul_mm.metal
-index e88648c9d..bdf98172d 100644
+index e88648c9d..8aefde1c0 100644
 --- a/ggml/src/ggml-metal/kernels/mul_mm.metal
 +++ b/ggml/src/ggml-metal/kernels/mul_mm.metal
 @@ -818,6 +818,8 @@ template [[host_name("kernel_mul_mm_iq1_m_f16")]]   kernel mul_mm_t kernel_mul_m
@@ -5203,7 +5166,7 @@ index e88648c9d..bdf98172d 100644
  
  //
  // indirect matrix-matrix multiplication
-@@ -837,12 +839,18 @@ template [[host_name("kernel_mul_mm_id_q4_1_f32")]]    kernel mul_mm_id kernel_m
+@@ -837,12 +839,16 @@ template [[host_name("kernel_mul_mm_id_q4_1_f32")]]    kernel mul_mm_id kernel_m
  template [[host_name("kernel_mul_mm_id_q5_0_f32")]]    kernel mul_mm_id kernel_mul_mm_id<half, half, block_q5_0, 2, dequantize_q5_0, float, float>;
  template [[host_name("kernel_mul_mm_id_q5_1_f32")]]    kernel mul_mm_id kernel_mul_mm_id<half, half, block_q5_1, 2, dequantize_q5_1, float, float>;
  template [[host_name("kernel_mul_mm_id_q8_0_f32")]]    kernel mul_mm_id kernel_mul_mm_id<half, half, block_q8_0, 2, dequantize_q8_0, float, float>;
@@ -5217,8 +5180,6 @@ index e88648c9d..bdf98172d 100644
  template [[host_name("kernel_mul_mm_id_f8_e4m3_bf16")]] kernel mul_mm_id kernel_mul_mm_id<bfloat, bfloat, block_f8_e4m3, 2, dequantize_f8_e4m3, float, bfloat>;
 +template [[host_name("kernel_mul_mm_id_pq2_0_f32_prec_bf16")]]    kernel mul_mm_id kernel_mul_mm_id<bfloat, bfloat, block_pq2_0,    8,     dequantize_pq2_0,    float, float>;
 +template [[host_name("kernel_mul_mm_id_ptq1_0_f32_prec_bf16")]]    kernel mul_mm_id kernel_mul_mm_id<bfloat, bfloat, block_ptq1_0,    8,     dequantize_ptq1_0,    float, float>;
-+template [[host_name("kernel_mul_mm_id_mxfp4_f32")]]   kernel mul_mm_id kernel_mul_mm_id<bfloat, bfloat, block_mxfp4, 2, dequantize_mxfp4, float, float>;
-+template [[host_name("kernel_mul_mm_id_nvfp4_f32")]]   kernel mul_mm_id kernel_mul_mm_id<bfloat, bfloat, block_nvfp4, 4, dequantize_nvfp4, float, float>;
  #else
  template [[host_name("kernel_mul_mm_id_mxfp4_f32")]]   kernel mul_mm_id kernel_mul_mm_id<half, half, block_mxfp4,   2, dequantize_mxfp4,   float, float>;
  template [[host_name("kernel_mul_mm_id_nvfp4_f32")]]   kernel mul_mm_id kernel_mul_mm_id<half, half, block_nvfp4,   4, dequantize_nvfp4,   float, float>;
