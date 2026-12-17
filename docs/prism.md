@@ -1,6 +1,6 @@
 # Prism low-bit weights
 
-`prism` ports PTQ1_0/PQ2_0 quantization from
+`prism` ports PQ2_0 quantization and accelerated PTQ1_0 kernels from
 [PrismML-Eng/llama.cpp](https://github.com/PrismML-Eng/llama.cpp), reviewed at
 [`87268f775d74cf8f7ffc6c22a95684aa55995533`](https://github.com/PrismML-Eng/llama.cpp/commit/87268f775d74cf8f7ffc6c22a95684aa55995533).
 The folded-Hadamard runtime and HF converter are provided by official upstream.
@@ -8,7 +8,7 @@ Prism's separate speculative decoding,
 KV mean-centering, and recurrent-state ring changes are not included.
 
 ```sh
-./configure.py --enable quant_type_slots prism
+./configure.py --enable prism
 cmake -S llama.cpp -B llama.cpp/build -DCMAKE_BUILD_TYPE=Release
 cmake --build llama.cpp/build -j
 llama.cpp/build/bin/llama-cli -m model-PTQ1_0.gguf
@@ -26,7 +26,7 @@ support still depend on hardware and tensor shape. CPU fallback remains availabl
 
 Both carry a half-precision scale per 128 weights. PTQ1_0 packs ternary values in
 base 3; PQ2_0 uses two-bit symbols. Upstream `Q1_0`, `Q2_0`, and `TQ1_0` retain their
-existing IDs and layouts. `quant_type_slots` reserves the type-table capacity for Prism’s private format IDs.
+existing IDs and layouts. Upstream provides PTQ1_0 at ID 143 and the folded-Hadamard runtime. The patch registers PQ2_0 at ID 142.
 
 Use compatible Prism/Bonsai GGUF files. For suitable ternary weights, the quantizer
 also accepts:

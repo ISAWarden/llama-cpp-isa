@@ -1,8 +1,8 @@
 diff --git a/src/llama-mmap.cpp b/src/llama-mmap.cpp
-index 02e4ede7c..3519c6956 100644
+index 5f158b6af..d95d67cab 100644
 --- a/src/llama-mmap.cpp
 +++ b/src/llama-mmap.cpp
-@@ -902,6 +902,25 @@ struct llama_mmap::impl {
+@@ -904,6 +904,25 @@ struct llama_mmap::impl {
      size_t size;
  };
  
@@ -29,10 +29,10 @@ index 02e4ede7c..3519c6956 100644
          const ranges & lazy_ranges) : pimpl(std::make_unique<impl>(file, prefetch, numa, lazy_ranges)) {}
  llama_mmap::~llama_mmap() = default;
 diff --git a/src/llama-mmap.h b/src/llama-mmap.h
-index 39715bfc3..7a48ed8d8 100644
+index 6f2645ead..982655734 100644
 --- a/src/llama-mmap.h
 +++ b/src/llama-mmap.h
-@@ -58,6 +58,9 @@ struct llama_mmap {
+@@ -59,6 +59,9 @@ struct llama_mmap {
  
      void unmap_fragment(size_t first, size_t last);
  
@@ -43,10 +43,10 @@ index 39715bfc3..7a48ed8d8 100644
  
  private:
 diff --git a/src/llama-model-loader.cpp b/src/llama-model-loader.cpp
-index ca75d5830..d9c2b4369 100644
+index a59c0ce7d..d90045f4d 100644
 --- a/src/llama-model-loader.cpp
 +++ b/src/llama-model-loader.cpp
-@@ -1905,6 +1905,13 @@ bool llama_model_loader::load_all_data(
+@@ -1909,6 +1909,13 @@ bool llama_model_loader::load_all_data(
              if (buf_mmap && cur->data == nullptr) {
                  ggml_backend_tensor_alloc(buf_mmap, cur, data);
  

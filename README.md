@@ -24,7 +24,7 @@ For scripts:
 ```sh
 ./configure.py --list
 ./configure.py --all
-./configure.py --enable quant_type_slots prism  # exact selection
+./configure.py --enable prism  # exact selection
 ./configure.py --none                               # back to upstream
 ```
 
@@ -45,10 +45,10 @@ For Vulkan, add `-DGGML_VULKAN=ON` when configuring CMake. The selector does not
 
 | Patch | What it adds | Usage |
 | --- | --- | --- |
-| `prism` | Prism PTQ1_0/PQ2_0 weights and folded Hadamard models; CPU, CUDA/HIP, Metal, Vulkan and SYCL | `./configure.py --enable quant_type_slots prism`; [usage and validation](docs/prism.md) |
-| `quant_type_slots` | Private type-table capacity required by Prism | Selected automatically by the interactive selector; include explicitly with CLI `--enable` |
+| `prism` | PQ2_0 weights and optimized PTQ1_0 kernels; CPU, CUDA/HIP, Metal, Vulkan and SYCL | `./configure.py --enable prism`; [usage and validation](docs/prism.md) |
 | `emerald_mtp` | Persistent source-fragment speculation from imported text and verified conversations | `--spec-type emerald-mtp --spec-emerald-mtp-file ./emeraldmtp.bin` |
-| `hauhaucs_fastmtp` | HauhauCS FastMTP: Qwen3.5 MTP draft-vocabulary trimming and full-vocabulary logits mapping | `./configure.py --enable hauhaucs_fastmtp`; requires an MTP-only model with `d2t` and trimmed `output.weight` |
+
+Upstream supports Qwen3.5 dense and MoE MTP draft vocabulary trimming. With an MTP-only model containing `d2t` and a matching trimmed output head, the runtime maps scores back to the full vocabulary automatically.
 
 For quantized KV caches, use upstream cache types such as `--cache-type-k q4_0 --cache-type-v q4_0`. The pinned runtime automatically applies Hadamard rotation where the cache format and model permit it.
 
@@ -56,7 +56,7 @@ Upstream provides an experimental GPU cache for CPU-resident MoE experts. Use `-
 
 ## Experimental MoE SSD paging patches
 
-`moe_expert_prefetch` submits selected host expert ranges to the existing OS prefetch helper before GPU uploads. With the GPU expert cache, it prefetches small-batch cache misses across the layer's projections and leaves hits alone. The uncached transfer path prefetches the selected slices of each projection. Large batches using cache-backed fallback transfers retain upstream behavior. Routing and weight bytes are unchanged. This is OS-assisted read-ahead, not a dedicated direct-I/O engine or predictive next-layer loader.
+`moe_expert_prefetch` submits selected host expert ranges to the existing OS prefetch helper before GPU uploads. On the host lookup path without a direct I/O reader, it prefetches small-batch cache misses across the layer's projections and leaves hits alone. The uncached transfer path prefetches the selected slices of each projection. Large batches using cache-backed fallback transfers retain upstream behavior. Routing and weight bytes are unchanged. This is OS-assisted read-ahead, not a dedicated direct-I/O engine or predictive next-layer loader.
 
 `moe_mmap_random` applies POSIX random-access advice to mmap-backed routed expert weight tensors. It reduces speculative adjacent-file read-ahead; explicit selected-expert prefetch can still submit reads. It has no effect on Windows or weights loaded without mmap. Neither patch guarantees faster inference; extra requests or reduced read-ahead can also hurt.
 
@@ -84,6 +84,8 @@ llama.cpp/build/bin/llama-server --strata -m model.gguf \
 ```
 
 Pass `--strata` to enable lookahead at runtime. It requires the GPU MoE cache and file-mapped expert weights. It runs for cache-backed microbatches of at most eight tokens after the next layer has routing history. The optional `moe_mmap_random` patch can be selected alongside it. At verbosity `-lv 4`, the worker reports bytes returned by `pread`, advisory fallback ranges, and busy submissions skipped when the context shuts down. Bytes returned include page-cache hits. A wrong prediction can increase disk reads.
+
+Upstream `--moe-cache-fit` chooses unset cache and runtime parameters from available memory and CPU resources. Strata uses host-side lookups for routing history and disables scratch-space borrowing when a profile is active. Profile preload is limited to host-backed expert groups.
 
 Use `--moe-cache-mib auto` in place of a numeric budget to tune the GPU expert cache before the server becomes ready. Auto uses the configured context size and tests 1024, 2048, 4096, and 8192 MiB where reported GPU memory permits. It warms each candidate with a short fixed token sequence, then times a repeat and keeps the smaller size when a larger one is less than about 5% faster. It logs the probes and selected budget. Startup takes longer, and the result reflects a short, warmed decode workload. For the SSD-backed configuration above, keep the explicit offload and mmap flags.
 
@@ -149,7 +151,7 @@ ctest --test-dir llama.cpp/build -R 'test-arg-parser|test-quantize-fns' --output
 
 The **Release** workflow builds all maintained patches on the pinned upstream base. Pushes to `main` or `master` that change the submodule, patches, patch manager, or release automation publish an `isa-<run-number>-<commit>` prerelease after every platform build and packaging job succeeds. In **Actions → Release → Run workflow**, leave `create_release` unchecked for compile verification, or check it to publish. Build-only runs retain a complete `release-bundle` artifact for seven days.
 
-The matrix follows upstream's release recipes: macOS ARM64/Intel, iOS XCFramework, Linux x64/ARM64 CPU and Vulkan, Linux x64 ROCm/OpenVINO/SYCL, Linux x64/ARM64 CUDA, Android ARM64, Android/Linux ARM64 Snapdragon, Windows x64/ARM64 CPU, Windows CUDA/Vulkan/OpenCL/ROCm/OpenVINO/SYCL, and the UI. Upstream's custom s390x runner and disabled openEuler/KleidiAI builds are omitted. GPU jobs compile on hosted runners; they do not establish GPU runtime correctness or performance.
+The matrix follows upstream's release recipes: macOS ARM64, iOS XCFramework, Linux x64/ARM64 CPU and Vulkan, Linux x64 ROCm/OpenVINO/SYCL, Linux x64/ARM64 CUDA, Android ARM64, Android/Linux ARM64 Snapdragon, Windows x64/ARM64 CPU, Windows CUDA/Vulkan/OpenCL/ROCm/OpenVINO/SYCL, and the UI. Upstream's custom s390x runner and disabled openEuler/KleidiAI builds are omitted. GPU jobs compile on hosted runners; they do not establish GPU runtime correctness or performance.
 
 A Linux preparation job uses `configure.py --all`, archives the exact patched tree including added files, and checks that `--none` restores pristine upstream. Every platform consumes that same archive. The release includes upstream-style download links, runtime packages, `SHA256SUMS`, and a manifest with the parent commit, upstream base, enabled features, and patch hashes. Publication uses a draft until all uploads complete. An already published release is left unchanged on retries.
 

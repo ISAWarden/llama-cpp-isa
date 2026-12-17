@@ -1,15 +1,15 @@
 diff --git a/src/llama-context.cpp b/src/llama-context.cpp
-index 54b30f8e2..7f467f723 100644
+index b0d4b09ce..32aa5bd6c 100644
 --- a/src/llama-context.cpp
 +++ b/src/llama-context.cpp
-@@ -3239,6 +3239,19 @@ bool llama_context::sched_copy_experts(ggml_backend_t backend, const ggml_tensor
+@@ -3512,6 +3512,19 @@ bool llama_context::sched_copy_experts(ggml_backend_t backend, const ggml_tensor
          st.ids = ids;
      }
  
 +    // Submit selected host ranges before uploading any of them. The kernel can
 +    // service the reads concurrently instead of faulting each upload in turn.
 +    // Cache hits must not fault their host copies back into memory.
-+    if (!lctx->moe_cache || !lctx->moe_cache->get_experts(src)) {
++    if (!lctx->moe_cache || lctx->moe_cache->get_experts_all(src).empty()) {
 +        llama_memory_ranges ranges;
 +        for (int64_t e = 0; e < n_expert; ++e) {
 +            if (st.used[e]) {
@@ -23,18 +23,18 @@ index 54b30f8e2..7f467f723 100644
      for (int64_t first = 0; first < n_expert; ) {
          if (!st.used[first]) {
 diff --git a/src/llama-moe-cache.cpp b/src/llama-moe-cache.cpp
-index db30860ca..ae83c0667 100644
+index dfa050493..5fa1245db 100644
 --- a/src/llama-moe-cache.cpp
 +++ b/src/llama-moe-cache.cpp
-@@ -4,6 +4,7 @@
- #include "llama-impl.h"
+@@ -6,6 +6,7 @@
  #include "llama-memory.h"
+ #include "llama-mmap.h"
  #include "llama-model.h"
 +#include "llama-mmap.h"
  
  #include "ggml-cpp.h"
- 
-@@ -933,6 +934,16 @@ struct llama_moe_cache::impl {
+ #include "ggml-cpu.h"
+@@ -2516,6 +2517,17 @@ struct llama_moe_cache::impl {
              }
          }
  
@@ -42,6 +42,7 @@ index db30860ca..ae83c0667 100644
 +        // Keep host pages of GPU hits reclaimable under memory pressure.
 +        llama_memory_ranges ranges;
 +        for (const ggml_tensor * w : l.experts) {
++            if (reader || !ggml_backend_buffer_is_host(w->buffer)) { continue; }
 +            for (const auto & fill : fills) {
 +                ranges.push_back({ (const uint8_t *) w->data + fill.expert*w->nb[2], w->nb[2] });
 +            }

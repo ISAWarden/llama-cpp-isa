@@ -7,8 +7,7 @@ These are routing clues, not frozen APIs. Search symbols in the current pinned s
 | Change | Existing patch and useful surface |
 | --- | --- |
 | Runtime option reaching backend state | Upstream `--moe-cache-mib`: common arguments/parameters → context parameters → `src/llama-moe-cache.*` |
-| Narrow model-graph optimization | `hauhaucs_fastmtp.patch`: draft-vocabulary trimming and `d2t` mapping back into the full logits vocabulary |
-| Private quantization formats | `prism.patch` and `quant_type_slots.patch` cover type registration, kernels, and tests |
+| Private quantization formats | `prism.patch` covers type registration, kernels, and tests |
 | Shared common component, executable and server lifecycle | `emerald_mtp.patch`: common library, tool CMake/install, server integration, persistent database, C++ and opt-in Python tests |
 
 Start with `rg '^diff --git' patches/<name>.patch`, then inspect relevant hunks and symbols. Avoid loading an entire large patch when a few touched paths answer the question.
