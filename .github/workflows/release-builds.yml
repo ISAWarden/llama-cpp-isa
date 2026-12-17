@@ -1418,6 +1418,8 @@ jobs:
     - name: Build with native CMake HIP support
       id: cmake_build
       run: |
+        echo 'SECTIONS { .hip_fatbin : { *(.hip_fatbin*) } } INSERT BEFORE .rodata;' > ggml/src/ggml-hip/hip-layout.ld
+        echo 'target_link_options(ggml-hip PRIVATE "LINKER:-T,${CMAKE_CURRENT_SOURCE_DIR}/hip-layout.ld")' >> ggml/src/ggml-hip/CMakeLists.txt
         cmake -B build -S . \
           -DCMAKE_HIP_COMPILER="$(hipconfig -l)/clang" \
           -DCMAKE_BUILD_TYPE=Release \

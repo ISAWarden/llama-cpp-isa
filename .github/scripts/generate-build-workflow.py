@@ -91,6 +91,16 @@ def generate():
                               'env': {'RELEASE_TAG': '${{ inputs.tag }}'},
                               'run': 'echo "ui_version=$RELEASE_TAG" >> "$GITHUB_OUTPUT"'})
             else:
+                if name == 'ubuntu-24-rocm' and step.get('id') == 'cmake_build':
+                    # The multi-GPU image can exceed 2 GiB. Keep host constants
+                    # within x86-64 PC-relative reach of the code that uses them.
+                    step['run'] = (
+                        "echo 'SECTIONS { .hip_fatbin : { *(.hip_fatbin*) } } INSERT BEFORE .rodata;' "
+                        "> ggml/src/ggml-hip/hip-layout.ld\n"
+                        "echo 'target_link_options(ggml-hip PRIVATE "
+                        "\"LINKER:-T,${CMAKE_CURRENT_SOURCE_DIR}/hip-layout.ld\")' "
+                        ">> ggml/src/ggml-hip/CMakeLists.txt\n"
+                    ) + step['run']
                 if name == 'ubuntu-24-sycl' and step.get('name') == 'Dependencies':
                     # libssl-dev comes from Ubuntu. Hosted runner third-party
                     # package feeds can fail independently of the Ubuntu mirrors.
