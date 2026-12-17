@@ -417,7 +417,7 @@ index 57ac31fa7..4a72dbdee 100644
      // the RoPE of a layer, used by both the model graph and the K-shift
      virtual llama_rope_params get_rope_params(const llama_cparams & cparams, int il) const;
 diff --git a/src/llama-moe-cache.cpp b/src/llama-moe-cache.cpp
-index 5fa1245db..6a8ea73f2 100644
+index 5fa1245db..e7996370e 100644
 --- a/src/llama-moe-cache.cpp
 +++ b/src/llama-moe-cache.cpp
 @@ -6,7 +6,6 @@
@@ -428,17 +428,15 @@ index 5fa1245db..6a8ea73f2 100644
 
  #include "ggml-cpp.h"
  #include "ggml-cpu.h"
-@@ -24,6 +23,9 @@
- #include <mutex>
+@@ -25,6 +24,7 @@
  #include <sstream>
  #include <stdexcept>
-+#include <functional>
-+#include <stdexcept>
-+#include <thread>
  #include <thread>
++#include <functional>
  #include <unordered_map>
  #include <unordered_set>
-@@ -351,6 +353,94 @@ struct moe_cache_lru {
+ #include <vector>
+@@ -351,6 +351,94 @@ struct moe_cache_lru {
      }
  };
  
@@ -533,7 +531,7 @@ index 5fa1245db..6a8ea73f2 100644
  using llama_moe_cache_scales = std::array<ggml_tensor *, LLAMA_MOE_CACHE_SCALE_COUNT>;
  
  // gate, up, down or gate_up, down
-@@ -1068,6 +1158,7 @@ struct llama_moe_cache::impl {
+@@ -1068,6 +1156,7 @@ struct llama_moe_cache::impl {
      };
  
      struct layer {
@@ -541,7 +539,7 @@ index 5fa1245db..6a8ea73f2 100644
          int32_t ig = -1;                    // -1 if the layer is not cached
          int32_t phys_il = -1;               // canonical physical layer index (deduplicates looped virtual layers)
          ggml_tensor * slot_map = nullptr;   // I32 [1, n_expert] in host memory
-@@ -1179,6 +1270,7 @@ struct llama_moe_cache::impl {
+@@ -1179,6 +1268,7 @@ struct llama_moe_cache::impl {
  
      // views used by copy_experts
      ggml_context_ptr ctx_views;
@@ -549,7 +547,7 @@ index 5fa1245db..6a8ea73f2 100644
  
      // the banks of the borrowed groups in a graph, see build_borrow
      struct borrow_input : public llm_graph_input_i {
-@@ -1212,9 +1304,10 @@ struct llama_moe_cache::impl {
+@@ -1212,9 +1302,10 @@ struct llama_moe_cache::impl {
 
      int32_t n_layer_main = 0; // without the nextn layers
 
@@ -561,7 +559,7 @@ index 5fa1245db..6a8ea73f2 100644
          for (size_t i = 0; i < backends.size(); ++i) {
              const auto dev_type = ggml_backend_dev_type(ggml_backend_get_device(backends[i]));
              if (dev_type == GGML_BACKEND_DEVICE_TYPE_GPU || dev_type == GGML_BACKEND_DEVICE_TYPE_IGPU) {
-@@ -1388,7 +1481,7 @@ struct llama_moe_cache::impl {
+@@ -1388,7 +1479,7 @@ struct llama_moe_cache::impl {
          // and the trace needs the selected experts on the host
          // LLAMA_MOE_CACHE_IN_GRAPH=0 keeps the lookup of the host for all ubatches
          const char * env_in_graph = getenv("LLAMA_MOE_CACHE_IN_GRAPH");
@@ -570,7 +568,7 @@ index 5fa1245db..6a8ea73f2 100644
 
          std::vector<size_t> n_tensors(devices.size(), 0);
          size_t n_tensors_host = 0;
-@@ -1459,6 +1552,17 @@ struct llama_moe_cache::impl {
+@@ -1459,6 +1550,17 @@ struct llama_moe_cache::impl {
                  l.ig      = (int32_t) ig;
                  std::vector<llama_moe_cache_scales> scales;
                  l.experts = llama_moe_cache_layer_experts(model.layers[il], &model.w_scales, &scales);
@@ -588,7 +586,7 @@ index 5fa1245db..6a8ea73f2 100644
                  l.scales.resize(l.experts.size());
                  for (size_t ip = 0; ip < l.experts.size(); ++ip) {
                      ggml_tensor * bank   = g.banks[ip];
-@@ -1662,6 +1766,54 @@ struct llama_moe_cache::impl {
+@@ -1662,6 +1764,54 @@ struct llama_moe_cache::impl {
                  }
              }
          }
@@ -643,7 +641,7 @@ index 5fa1245db..6a8ea73f2 100644
      }
  
      // the device that caches layer il
-@@ -2527,6 +2679,7 @@ struct llama_moe_cache::impl {
+@@ -2527,6 +2677,7 @@ struct llama_moe_cache::impl {
              }
          }
          llama_prefetch(std::move(ranges));
@@ -651,7 +649,7 @@ index 5fa1245db..6a8ea73f2 100644
  
          // upload the missing experts, consecutive experts going to consecutive slots are uploaded together
          size_t bytes = 0;
-@@ -2901,8 +3054,8 @@ struct llama_moe_cache::impl {
+@@ -2901,8 +3052,8 @@ struct llama_moe_cache::impl {
      }
  };
  
