@@ -1,5 +1,5 @@
 diff --git a/common/CMakeLists.txt b/common/CMakeLists.txt
-index 592758d21..7eb84ca07 100644
+index 592758d211353b974c040190703e199e5226919e..7eb84ca07281ce6807afa940d68e3045535e1bf2 100644
 --- a/common/CMakeLists.txt
 +++ b/common/CMakeLists.txt
 @@ -109,6 +109,8 @@ add_library(${TARGET}
@@ -12,7 +12,7 @@ index 592758d21..7eb84ca07 100644
      speculative.h
      subproc.cpp
 diff --git a/common/arg.cpp b/common/arg.cpp
-index aace5054f..19dffa038 100644
+index d2be50b659e26a3281d66d4a27146ecf486dcf0d..b516727a2f07d1e8751dbb714fef5167860c6dd2 100644
 --- a/common/arg.cpp
 +++ b/common/arg.cpp
 @@ -1,4 +1,5 @@
@@ -21,7 +21,7 @@ index aace5054f..19dffa038 100644
  
  #include "build-info.h"
  #include "chat.h"
-@@ -904,6 +905,16 @@ static bool common_params_parse_ex(int argc, char ** argv, common_params_context
+@@ -946,6 +947,16 @@ static bool common_params_parse_ex(int argc, char ** argv, common_params_context
      // parse all CLI args now, so that -hf is available below for remote preset resolution
      parse_cli_args();
  
@@ -38,7 +38,7 @@ index aace5054f..19dffa038 100644
      postprocess_cpu_params(params.cpuparams,       nullptr);
      postprocess_cpu_params(params.cpuparams_batch, &params.cpuparams);
  
-@@ -4439,6 +4450,40 @@ common_params_context common_params_parser_init(common_params & params, llama_ex
+@@ -4515,6 +4526,40 @@ common_params_context common_params_parser_init(common_params & params, llama_ex
              params.speculative.types.insert(params.speculative.types.end(), types.begin(), types.end());
          }
      ).set_spec().set_examples({LLAMA_EXAMPLE_SPECULATIVE, LLAMA_EXAMPLE_SERVER, LLAMA_EXAMPLE_CLI}).set_env("LLAMA_ARG_SPEC_TYPE"));
@@ -80,7 +80,7 @@ index aace5054f..19dffa038 100644
          {"--spec-ngram-mod-n-min"}, "N",
          string_format("minimum number of ngram tokens to use for ngram-based speculative decoding (default: %d)", params.speculative.ngram_mod.n_min),
 diff --git a/common/common.h b/common/common.h
-index 9f20aae95..161a8ae70 100644
+index ab2613fb94bbe6748b23a67a3cfa329f1b169501..f2f76fb730e1c30f3d4551bd8e2c3d21fbe2a85a 100644
 --- a/common/common.h
 +++ b/common/common.h
 @@ -192,6 +192,7 @@ enum common_speculative_type {
@@ -119,7 +119,7 @@ index 9f20aae95..161a8ae70 100644
      common_params_speculative_ngram_map ngram_map_k4v;
 diff --git a/common/emerald-mtp.cpp b/common/emerald-mtp.cpp
 new file mode 100644
-index 000000000..89a5142af
+index 0000000000000000000000000000000000000000..89a5142af7658e31bec4bee3289ffe806d3dae0d
 --- /dev/null
 +++ b/common/emerald-mtp.cpp
 @@ -0,0 +1,772 @@
@@ -897,7 +897,7 @@ index 000000000..89a5142af
 +}
 diff --git a/common/emerald-mtp.h b/common/emerald-mtp.h
 new file mode 100644
-index 000000000..19a62e279
+index 0000000000000000000000000000000000000000..19a62e2794118d068cb13c3b80b76c56c949acc1
 --- /dev/null
 +++ b/common/emerald-mtp.h
 @@ -0,0 +1,40 @@
@@ -942,7 +942,7 @@ index 000000000..19a62e279
 +    std::unique_ptr<impl> p;
 +};
 diff --git a/common/speculative.cpp b/common/speculative.cpp
-index 99a50b14c..b6b890f6e 100644
+index 478a4bcd9031ab68a6f8b9aa9fc384807f1bbd5a..c05b13e574c355cc66f4f707d8e6a6056056e2ad 100644
 --- a/common/speculative.cpp
 +++ b/common/speculative.cpp
 @@ -1,4 +1,5 @@
@@ -1040,7 +1040,7 @@ index 99a50b14c..b6b890f6e 100644
              case COMMON_SPECULATIVE_TYPE_NGRAM_MOD:
                  n_max = std::max(n_max, std::max(0, spec->ngram_mod.n_max));
                  break;
-@@ -3376,6 +3429,13 @@ common_speculative_output_limits common_speculative_get_output_limits(
+@@ -3378,6 +3431,13 @@ common_speculative_output_limits common_speculative_get_output_limits(
  // initialization of the speculative decoding system
  //
  common_speculative * common_speculative_init(common_params_speculative & params, uint32_t n_seq) {
@@ -1054,7 +1054,7 @@ index 99a50b14c..b6b890f6e 100644
      // Compute the implementations to use based on the config and their order of preference
      std::vector<common_speculative_config> configs = {}; // list of speculative configs to try
      {
-@@ -3396,10 +3456,11 @@ common_speculative * common_speculative_init(common_params_speculative & params,
+@@ -3398,10 +3458,11 @@ common_speculative * common_speculative_init(common_params_speculative & params,
          };
  
          // when adding a new type - update here the logic above
@@ -1067,7 +1067,7 @@ index 99a50b14c..b6b890f6e 100644
          add_config_if_enabled(COMMON_SPECULATIVE_TYPE_NGRAM_SIMPLE);
          add_config_if_enabled(COMMON_SPECULATIVE_TYPE_NGRAM_MAP_K);
          add_config_if_enabled(COMMON_SPECULATIVE_TYPE_NGRAM_MAP_K4V);
-@@ -3421,6 +3482,9 @@ common_speculative * common_speculative_init(common_params_speculative & params,
+@@ -3423,6 +3484,9 @@ common_speculative * common_speculative_init(common_params_speculative & params,
          switch (config.type) {
              case COMMON_SPECULATIVE_TYPE_NONE:
                  break;
@@ -1077,7 +1077,7 @@ index 99a50b14c..b6b890f6e 100644
              case COMMON_SPECULATIVE_TYPE_DRAFT_SIMPLE: {
                  impls.push_back(std::make_unique<common_speculative_impl_draft_simple>(config.params, n_seq));
                  break;
-@@ -3593,6 +3657,16 @@ common_speculative_draft_params & common_speculative_get_draft_params(
+@@ -3595,6 +3659,16 @@ common_speculative_draft_params & common_speculative_get_draft_params(
      return spec->dparams[seq_id];
  }
  
@@ -1095,7 +1095,7 @@ index 99a50b14c..b6b890f6e 100644
      if (spec == nullptr) {
          return;
 diff --git a/common/speculative.h b/common/speculative.h
-index 949114f35..ca3bfc3bc 100644
+index 949114f356096c5e54352783ad279ed3fba96819..ca3bfc3bccc7b0557830762d2d0689ee2bbf9363 100644
 --- a/common/speculative.h
 +++ b/common/speculative.h
 @@ -86,6 +86,11 @@ common_speculative_draft_params & common_speculative_get_draft_params(common_spe
@@ -1111,7 +1111,7 @@ index 949114f35..ca3bfc3bc 100644
  bool common_speculative_process(common_speculative * spec, const common_batch & batch);
  
 diff --git a/tests/CMakeLists.txt b/tests/CMakeLists.txt
-index 2a948229d..f7002992b 100644
+index 3c61e1c067ae929d6d7f12c7f8c04bddd3276400..e8e7a624d1ff698b781ec701ddadd330d9891dcd 100644
 --- a/tests/CMakeLists.txt
 +++ b/tests/CMakeLists.txt
 @@ -136,6 +136,12 @@ function(llama_build_and_test source)
@@ -1128,10 +1128,10 @@ index 2a948229d..f7002992b 100644
  llama_build(test-tokenizer-0.cpp)
  
 diff --git a/tests/test-arg-parser.cpp b/tests/test-arg-parser.cpp
-index a7517364b..4ae91edaf 100644
+index f96898c98391f0025b70a1b32754d98342febcdf..afb864f4303e395b107c324cc8d494ffe2c99e27 100644
 --- a/tests/test-arg-parser.cpp
 +++ b/tests/test-arg-parser.cpp
-@@ -186,6 +186,48 @@ static void test(void) {
+@@ -283,6 +283,48 @@ static void test(void) {
          return res;
      };
  
@@ -1182,7 +1182,7 @@ index a7517364b..4ae91edaf 100644
      printf("test-arg-parser: test invalid usage\n\n");
 diff --git a/tests/test-emerald-mtp-bench.cpp b/tests/test-emerald-mtp-bench.cpp
 new file mode 100644
-index 000000000..f92f983fc
+index 0000000000000000000000000000000000000000..f92f983fc2146ad5c55205367653c44c7b4f08d0
 --- /dev/null
 +++ b/tests/test-emerald-mtp-bench.cpp
 @@ -0,0 +1,61 @@
@@ -1249,7 +1249,7 @@ index 000000000..f92f983fc
 +}
 diff --git a/tests/test-emerald-mtp-checkpoint.py b/tests/test-emerald-mtp-checkpoint.py
 new file mode 100644
-index 000000000..1301f6e58
+index 0000000000000000000000000000000000000000..1301f6e58c92bcf1fd841e9396c7eb71b2b74203
 --- /dev/null
 +++ b/tests/test-emerald-mtp-checkpoint.py
 @@ -0,0 +1,46 @@
@@ -1301,7 +1301,7 @@ index 000000000..1301f6e58
 +    main()
 diff --git a/tests/test-emerald-mtp-import.py b/tests/test-emerald-mtp-import.py
 new file mode 100644
-index 000000000..4ea60eec4
+index 0000000000000000000000000000000000000000..4ea60eec445a86953fccdc68a39360a00fd9ca4a
 --- /dev/null
 +++ b/tests/test-emerald-mtp-import.py
 @@ -0,0 +1,85 @@
@@ -1392,7 +1392,7 @@ index 000000000..4ea60eec4
 +    main()
 diff --git a/tests/test-emerald-mtp-server.py b/tests/test-emerald-mtp-server.py
 new file mode 100644
-index 000000000..6dda6afbe
+index 0000000000000000000000000000000000000000..6dda6afbe71e00abc76ca4dce5bc05697a55aaba
 --- /dev/null
 +++ b/tests/test-emerald-mtp-server.py
 @@ -0,0 +1,293 @@
@@ -1691,7 +1691,7 @@ index 000000000..6dda6afbe
 +    main()
 diff --git a/tests/test-emerald-mtp.cpp b/tests/test-emerald-mtp.cpp
 new file mode 100644
-index 000000000..63c485675
+index 0000000000000000000000000000000000000000..63c485675e2ce66e49cc224d858826e8a9d8e601
 --- /dev/null
 +++ b/tests/test-emerald-mtp.cpp
 @@ -0,0 +1,406 @@
@@ -2102,7 +2102,7 @@ index 000000000..63c485675
 +    } catch (const std::exception & e) { std::cerr << e.what() << " (fixtures: " << dir << ")\n"; return 1; }
 +}
 diff --git a/tools/CMakeLists.txt b/tools/CMakeLists.txt
-index 57d53df25..f39a48183 100644
+index 57d53df256591f9fffd0a8f43fdc3579fafa0689..f39a4818320545b45bfdffd60008977910dc9d3e 100644
 --- a/tools/CMakeLists.txt
 +++ b/tools/CMakeLists.txt
 @@ -27,6 +27,7 @@ else()
@@ -2115,7 +2115,7 @@ index 57d53df25..f39a48183 100644
      add_subdirectory(mtmd)
 diff --git a/tools/pretrain-emerald-mtp/CMakeLists.txt b/tools/pretrain-emerald-mtp/CMakeLists.txt
 new file mode 100644
-index 000000000..72b84f738
+index 0000000000000000000000000000000000000000..72b84f7382f8703f3028176f15484dfdb8850b5f
 --- /dev/null
 +++ b/tools/pretrain-emerald-mtp/CMakeLists.txt
 @@ -0,0 +1,5 @@
@@ -2126,7 +2126,7 @@ index 000000000..72b84f738
 +install(TARGETS ${TARGET} RUNTIME)
 diff --git a/tools/pretrain-emerald-mtp/pretrain-emerald-mtp.cpp b/tools/pretrain-emerald-mtp/pretrain-emerald-mtp.cpp
 new file mode 100644
-index 000000000..c10e61b6a
+index 0000000000000000000000000000000000000000..c10e61b6a1dd17f417b8c046eda30762918078b9
 --- /dev/null
 +++ b/tools/pretrain-emerald-mtp/pretrain-emerald-mtp.cpp
 @@ -0,0 +1,349 @@
@@ -2480,10 +2480,10 @@ index 000000000..c10e61b6a
 +    } catch (const std::exception & e) { std::fprintf(stderr, "pretrain-emerald-mtp: %s\n", e.what()); return 1; }
 +}
 diff --git a/tools/server/server-context.cpp b/tools/server/server-context.cpp
-index 224986edb..7cb518b53 100644
+index e5cd9f2f06bc555c36c3706eb27b08b86fad0092..5fcce65fdbc5f9320a93e4ecafb3c06aca968f03 100644
 --- a/tools/server/server-context.cpp
 +++ b/tools/server/server-context.cpp
-@@ -1558,15 +1558,33 @@ private:
+@@ -1624,15 +1624,33 @@ private:
          // try speculative decoding
          if (ctx_tgt_seq_rm_type != COMMON_CONTEXT_SEQ_RM_TYPE_NO) {
              try {
@@ -2518,15 +2518,15 @@ index 224986edb..7cb518b53 100644
          if (ctx_dft) {
              ctx_dft_seq_rm_type = common_context_can_seq_rm(ctx_dft);
          }
-@@ -1608,6 +1626,7 @@ private:
-             SLT_TRC(slot, "new slot, n_ctx = %d\n", slot.n_ctx);
- 
+@@ -1721,6 +1739,7 @@ private:
              slot.callback_on_release = [this](int id_slot) {
+                 n_slot_release++;
+                 queue_tasks.pop_deferred_tasks(id_slot);
 +                common_speculative_finalize(spec.get(), id_slot);
-                 queue_tasks.pop_deferred_task(id_slot);
              };
  
-@@ -2317,6 +2336,7 @@ private:
+             slot.callback_on_reset = [this](const server_slot & slot) {
+@@ -2526,6 +2545,7 @@ private:
  
          SLT_DBG(slot, "n_gen = %d, n_remaining = %d, next token: %5d '%s'\n", (int) slot.stats.n_gen, slot.n_remaining(), result.tok, token_str.c_str());
  
@@ -2534,7 +2534,7 @@ index 224986edb..7cb518b53 100644
          return slot.has_next_token; // continue
      }
  
-@@ -4915,6 +4935,9 @@ private:
+@@ -5272,6 +5292,9 @@ private:
                  // prompt evaluated for next-token prediction
                  slot.state = SLOT_STATE_GENERATING;
  

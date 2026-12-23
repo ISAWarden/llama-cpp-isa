@@ -1,8 +1,8 @@
 diff --git a/common/arg.cpp b/common/arg.cpp
-index 18f45e3c0..9db9a2612 100644
+index 10714794bee179b53a02c4fcc8a39e49a8df95f2..ab378ed0e3e2654f6c82f7faf823f9bac030c9ac 100644
 --- a/common/arg.cpp
 +++ b/common/arg.cpp
-@@ -2839,6 +2839,16 @@ common_params_context common_params_parser_init(common_params & params, llama_ex
+@@ -2902,6 +2902,16 @@ common_params_context common_params_parser_init(common_params & params, llama_ex
              params.strata = true;
          }
      ));
@@ -20,10 +20,10 @@ index 18f45e3c0..9db9a2612 100644
          {"-ncffn", "--n-cpu-ffn"}, "N",
          "keep the dense FFN weights of the first N layers in the CPU\n"
 diff --git a/common/common.cpp b/common/common.cpp
-index f98977f6b..692c22961 100644
+index b7772b61f14b7ce326e6ec57c4687956860973c9..c7f0787ebdcb6ef8d66d26bf0528eaf453e6a052 100644
 --- a/common/common.cpp
 +++ b/common/common.cpp
-@@ -1746,6 +1746,7 @@ static size_t common_tune_moe_cache(llama_model * model, llama_context_params cp
+@@ -1802,6 +1802,7 @@ static size_t common_tune_moe_cache(llama_model * model, llama_context_params cp
  
      cparams.samplers = nullptr;
      cparams.n_samplers = 0;
@@ -31,31 +31,31 @@ index f98977f6b..692c22961 100644
      cparams.moe_cache_size = 0;
  
      size_t limit = 8192;
-@@ -2350,6 +2351,7 @@ struct llama_context_params common_context_params_to_llama(const common_params &
+@@ -2406,6 +2407,7 @@ struct llama_context_params common_context_params_to_llama(const common_params &
  
      cparams.moe_cache_size      = params.moe_cache_size;
      cparams.strata = params.strata;
 +    cparams.strata_expert_profile = params.strata_expert_profile.empty() ? nullptr : params.strata_expert_profile.c_str();
      cparams.moe_cache_cpu_share = params.moe_cache_cpu_share;
  
-     return cparams;
+     cparams.kv_offload_dir = params.kv_offload_dir.empty() ? nullptr : params.kv_offload_dir.c_str();
 diff --git a/common/common.h b/common/common.h
-index 172e76af1..157e960dc 100644
+index 96d0430f78afd959617c67e51ba383347da1886c..bd4d7c29490396938b947a11af09298a6e744a2f 100644
 --- a/common/common.h
 +++ b/common/common.h
-@@ -641,6 +641,7 @@ struct common_params {
+@@ -643,6 +643,7 @@ struct common_params {
      } moe_cache_fit_keep;
      bool   moe_cache_auto = false;     // select the GPU cache budget with startup decode probes
      bool   strata = false;
 +    std::string strata_expert_profile;
  
      common_conversation_mode conversation_mode = COMMON_CONVERSATION_MODE_AUTO;
-
+ 
 diff --git a/common/speculative.cpp b/common/speculative.cpp
-index 99a50b14c..34fc49875 100644
+index 478a4bcd9031ab68a6f8b9aa9fc384807f1bbd5a..4b794bebf851fac5550f99de75b2b550c73e6c32 100644
 --- a/common/speculative.cpp
 +++ b/common/speculative.cpp
-@@ -3254,6 +3254,7 @@ common_params common_base_params_to_speculative(const common_params & params) {
+@@ -3256,6 +3256,7 @@ common_params common_base_params_to_speculative(const common_params & params) {
  
      // the MoE cache is only used by the target context
      result.moe_cache_size = 0;
@@ -64,7 +64,7 @@ index 99a50b14c..34fc49875 100644
  
      // dflash/dspark decode the whole noise block in a single pass and sample every block position on the backend
 diff --git a/include/llama.h b/include/llama.h
-index 274543287..e244b68f3 100644
+index 08fc0d067ca29832a495fb20203055a0debae519..abfce7c9487bda4e5d59b891f2401698c531c062 100644
 --- a/include/llama.h
 +++ b/include/llama.h
 @@ -409,6 +409,7 @@ extern "C" {
@@ -74,12 +74,12 @@ index 274543287..e244b68f3 100644
 +        const char * strata_expert_profile; // optional file used to preload the GPU expert cache
          float  moe_cache_cpu_share; // share of the MoE cache misses computed on the CPU instead of uploaded, 0 = all uploaded [EXPERIMENTAL]
  
-         // Abort callback
+         // directory for a file that holds the K/V of the sparse attention layers, mapped to host memory, nullptr = off
 diff --git a/src/llama-context.cpp b/src/llama-context.cpp
-index c0e957765..5e81a7724 100644
+index 7672670fb3bf7b711ef72fcbebad2ca76f281971..654de2b3609f9c118d3be65e8325c0340e178e57 100644
 --- a/src/llama-context.cpp
 +++ b/src/llama-context.cpp
-@@ -644,7 +644,7 @@ llama_context::llama_context(
+@@ -671,7 +671,7 @@ llama_context::llama_context(
          }
  
          if (cparams.moe_cache_size > 0) {
@@ -88,7 +88,7 @@ index c0e957765..5e81a7724 100644
          } else if (llama_moe_cache::required(model)) {
              throw std::runtime_error("the experts that are not in host memory need a MoE cache (moe_cache_size > 0)");
          }
-@@ -1155,6 +1155,16 @@ void llama_context::sched_reserve() {
+@@ -1237,6 +1237,16 @@ void llama_context::sched_reserve() {
              __func__, (t_end_us - t_start_us)/1000.0, ggml_backend_sched_get_n_copies(sched.get()));
  }
  
@@ -105,16 +105,16 @@ index c0e957765..5e81a7724 100644
  void llama_context::synchronize() {
      if (!sched) {
          return;
-@@ -4845,6 +4855,7 @@ llama_context_params llama_context_default_params() {
+@@ -4943,6 +4953,7 @@ llama_context_params llama_context_default_params() {
          /*.type_v                      =*/ GGML_TYPE_F16,
          /*.moe_cache_size              =*/ 0,
          /*.strata                      =*/ false,
 +        /*.strata_expert_profile       =*/ nullptr,
          /*.moe_cache_cpu_share         =*/ 0.0f,
+         /*.kv_offload_dir              =*/ nullptr,
          /*.abort_callback              =*/ nullptr,
-         /*.abort_callback_data         =*/ nullptr,
 diff --git a/src/llama-context.h b/src/llama-context.h
-index 18d0c0059..ec45455ee 100644
+index 3a6bb23ae4cbcefd936c335f85746d947cbb7743..a352684d1ff1f2e6d3367d0b46d01172275c5cf4 100644
 --- a/src/llama-context.h
 +++ b/src/llama-context.h
 @@ -59,6 +59,7 @@ struct llama_context {
@@ -126,10 +126,10 @@ index 18d0c0059..ec45455ee 100644
      const llama_model   & get_model()   const;
      const llama_cparams & get_cparams() const;
 diff --git a/src/llama-ext.h b/src/llama-ext.h
-index 8c8583eef..9445df756 100644
+index 112d061340b19d6a19c5936239617aad293a975c..60512133bc66a284a045b3b17f7fd25e3d2b61f4 100644
 --- a/src/llama-ext.h
 +++ b/src/llama-ext.h
-@@ -121,6 +121,8 @@ struct llama_device_memory_data {
+@@ -134,6 +134,8 @@ struct llama_device_memory_data {
  // TODO: convert to C-style data structure
  using llama_memory_breakdown = std::map<ggml_backend_buffer_type_t, llama_memory_breakdown_data>;
  
@@ -139,10 +139,10 @@ index 8c8583eef..9445df756 100644
  LLAMA_API int32_t llama_model_n_devices(const struct llama_model * model);
  
 diff --git a/src/llama-model-loader.cpp b/src/llama-model-loader.cpp
-index a59c0ce7d..b745ffde9 100644
+index 43d001b4dd254dbb3758f0cd2668004581fc4cd5..6c204e112ad777c6a919ee037c111dcf4ff43721 100644
 --- a/src/llama-model-loader.cpp
 +++ b/src/llama-model-loader.cpp
-@@ -585,6 +585,7 @@ llama_model_loader::llama_model_loader(
+@@ -588,6 +588,7 @@ llama_model_loader::llama_model_loader(
          llm_kv = LLM_KV(llm_arch_from_string(arch_name));
  
          files.emplace_back(new llama_file(fname.c_str(), "rb", use_direct_io));
@@ -150,7 +150,7 @@ index a59c0ce7d..b745ffde9 100644
          contexts.emplace_back(ctx);
  
          // Save tensors data offset of the main file.
-@@ -715,6 +716,7 @@ llama_model_loader::llama_model_loader(
+@@ -718,6 +719,7 @@ llama_model_loader::llama_model_loader(
              }
  
              files.emplace_back(new llama_file(fname_split, "rb", use_direct_io));
@@ -159,7 +159,7 @@ index a59c0ce7d..b745ffde9 100644
              if (idx < n_backbone) {
                  n_backbone_files = files.size();
 diff --git a/src/llama-model-loader.h b/src/llama-model-loader.h
-index 4fce1ea67..a6b353aea 100644
+index 4fce1ea67c0e2b7f59e4a118c9f0277e1a6899b6..a6b353aead27305889204eca99fb6f4494be32d5 100644
 --- a/src/llama-model-loader.h
 +++ b/src/llama-model-loader.h
 @@ -127,6 +127,7 @@ struct llama_model_loader {
@@ -171,10 +171,10 @@ index 4fce1ea67..a6b353aea 100644
      llama_fver  fver;
  
 diff --git a/src/llama-model.cpp b/src/llama-model.cpp
-index fb79d4eb3..5994391e1 100644
+index b4791b45b0222c1a13d1d6850925f4277a2f7d02..8591079714d1a83b9d046a9dff1b95a2f2a702c0 100644
 --- a/src/llama-model.cpp
 +++ b/src/llama-model.cpp
-@@ -1486,6 +1486,7 @@ struct llama_model::impl {
+@@ -1488,6 +1488,7 @@ struct llama_model::impl {
      // model memory mapped files
      llama_mmaps mappings;
      std::vector<std::string> mapping_paths;
@@ -182,7 +182,7 @@ index fb79d4eb3..5994391e1 100644
  
      // objects representing data potentially being locked in memory
      llama_mlocks mlock_bufs;
-@@ -1878,6 +1879,7 @@ void llama_model_base::load_prec_policy(llama_model_loader & ml) {
+@@ -1880,6 +1881,7 @@ void llama_model_base::load_prec_policy(llama_model_loader & ml) {
  }
  
  bool llama_model_base::load_tensors(llama_model_loader & ml) {
@@ -190,7 +190,7 @@ index fb79d4eb3..5994391e1 100644
      const auto & split_mode   = params.split_mode;
      const bool use_mlock      = params.load_mode == LLAMA_LOAD_MODE_MLOCK || params.load_mode == LLAMA_LOAD_MODE_MMAP_MLOCK;
      const auto & tensor_split = params.tensor_split;
-@@ -3002,6 +3004,10 @@ bool llama_model::has_tensor_overrides() const {
+@@ -3004,6 +3006,10 @@ bool llama_model::has_tensor_overrides() const {
      return pimpl->has_tensor_overrides;
  }
  
@@ -202,10 +202,10 @@ index fb79d4eb3..5994391e1 100644
      if (tensor->data) {
          for (const auto & mapping : pimpl->mappings) {
 diff --git a/src/llama-model.h b/src/llama-model.h
-index 4a72dbdee..c183d7b27 100644
+index 6824b9e56d827dadaf6232b10a11a1cf41bb02e0..6792bdf01e8f1f3dc5533b9e627d3a95b390429f 100644
 --- a/src/llama-model.h
 +++ b/src/llama-model.h
-@@ -1063,6 +1063,7 @@ struct llama_model {
+@@ -1070,6 +1070,7 @@ struct llama_model {
      bool has_tensor_overrides() const;
  
      const struct ggml_tensor * get_tensor(const char * name) const;
@@ -214,19 +214,19 @@ index 4a72dbdee..c183d7b27 100644
  
      // the RoPE of a layer, used by both the model graph and the K-shift
 diff --git a/src/llama-moe-cache.cpp b/src/llama-moe-cache.cpp
-index e7996370e..7fcfda62d 100644
+index 8b1a30d28c900f8a82184d1dc29ffe21300dc860..35bba7d755938526af1d96a93af146d2e92ddada 100644
 --- a/src/llama-moe-cache.cpp
 +++ b/src/llama-moe-cache.cpp
-@@ -44,6 +44,8 @@
+@@ -45,6 +45,8 @@
  #include <io.h>
  #endif
-
+ 
 +#include "llama-moe-profile.h"
 +
  namespace {
  
  // ClassLRU: one LRU list per frequency class, over the experts of a group of layers
-@@ -1269,6 +1271,10 @@ struct llama_moe_cache::impl {
+@@ -1273,6 +1275,10 @@ struct llama_moe_cache::impl {
      // views used by copy_experts
      ggml_context_ptr ctx_views;
      std::unique_ptr<strata_prefetch_worker> strata_worker;
@@ -237,16 +237,16 @@ index e7996370e..7fcfda62d 100644
  
      // the banks of the borrowed groups in a graph, see build_borrow
      struct borrow_input : public llm_graph_input_i {
-@@ -1302,7 +1308,7 @@ struct llama_moe_cache::impl {
-
+@@ -1308,7 +1314,7 @@ struct llama_moe_cache::impl {
+ 
      int32_t n_layer_main = 0; // without the nextn layers
-
+ 
 -    impl(const llama_model & model, bool no_alloc, const std::vector<ggml_backend_t> & backends, const std::vector<ggml_backend_buffer_type_t> & bufts, size_t size, float cpu_share, bool strata) :
 +    impl(const llama_model & model, bool no_alloc, const std::vector<ggml_backend_t> & backends, const std::vector<ggml_backend_buffer_type_t> & bufts, size_t size, float cpu_share, bool strata, const char * profile_path) :
              n_expert_used(model.hparams.n_expert_used_max()), layers(model.layers.size()), cpu_share(std::clamp(cpu_share, 0.0f, 1.0f)),
              n_layer_main((int32_t) model.hparams.n_layer()) {
          const bool use_strata = strata && !no_alloc;
-@@ -1765,6 +1771,24 @@ struct llama_moe_cache::impl {
+@@ -1771,6 +1777,24 @@ struct llama_moe_cache::impl {
              }
          }
  
@@ -271,7 +271,7 @@ index e7996370e..7fcfda62d 100644
          if (use_strata && std::any_of(layers.begin(), layers.end(), [](const layer & l) { return !l.strata_weights.empty(); })) {
              try {
                  strata_worker = std::make_unique<strata_prefetch_worker>();
-@@ -1775,6 +1799,111 @@ struct llama_moe_cache::impl {
+@@ -1781,6 +1805,111 @@ struct llama_moe_cache::impl {
          }
      }
  
@@ -383,7 +383,7 @@ index e7996370e..7fcfda62d 100644
      // Use the target layer's decayed routing history to warm file pages early,
      // so it never supplies IDs to the model or updates the cache's policy.
      void strata_lookahead(int32_t il, int64_t n_tokens) {
-@@ -1858,6 +1987,7 @@ struct llama_moe_cache::impl {
+@@ -1864,6 +1993,7 @@ struct llama_moe_cache::impl {
      }
  
      ~impl() {
@@ -391,7 +391,7 @@ index e7996370e..7fcfda62d 100644
          // the device is done after the downloads, also with the calls of serve()
          for (group & g : groups) {
              download(g);
-@@ -2644,6 +2774,16 @@ struct llama_moe_cache::impl {
+@@ -2651,6 +2781,16 @@ struct llama_moe_cache::impl {
              write_trace(il, n_used);
          }
  
@@ -408,7 +408,7 @@ index e7996370e..7fcfda62d 100644
          // part of the misses is computed on the CPU once the cache is full, the carry keeps the share right on average
          const uint32_t share_q = has_cpu && g.lru.n_filled == g.lru.n_slots ? cpu_share_q : 0;
          auto n_cpu = [&](size_t n_miss) {
-@@ -2746,6 +2886,7 @@ struct llama_moe_cache::impl {
+@@ -2753,6 +2893,7 @@ struct llama_moe_cache::impl {
      // the devices that cache host experts, if their compute buffer has no size limit
      // with a limit, all chunks are reallocated when one grows, and some backends give all buffers the same address, so borrow_prepare would not see that the banks are lost
      std::vector<ggml_backend_t> borrow_backends() const {
@@ -416,7 +416,16 @@ index e7996370e..7fcfda62d 100644
          std::vector<ggml_backend_t> res;
          for (size_t id = 0; id < devices.size(); ++id) {
              if (std::none_of(groups.begin(), groups.end(), [&](const group & g) { return g.id == (int32_t) id && g.host && g.n_slots > 0; })) {
-@@ -3052,8 +3193,8 @@ struct llama_moe_cache::impl {
+@@ -3089,7 +3230,7 @@ struct llama_moe_cache::impl {
+     }
+ 
+     void warmup() {
+-        if (warmup_done) {
++        if (warmup_done || profile) {
+             return;
+         }
+         warmup_done = true;
+@@ -3155,8 +3296,8 @@ struct llama_moe_cache::impl {
      }
  };
  
@@ -427,7 +436,7 @@ index e7996370e..7fcfda62d 100644
  }
  
  llama_moe_cache::~llama_moe_cache() = default;
-@@ -3405,3 +3546,7 @@ size_t llama_get_memory_available() {
+@@ -3512,3 +3653,7 @@ size_t llama_get_memory_available() {
  uint32_t llama_model_moe_cache_borrow_n_tokens(const llama_model * model, ggml_backend_dev_t dev) {
      return llama_moe_cache::borrow_n_tokens(*model, dev);
  }
@@ -436,7 +445,7 @@ index e7996370e..7fcfda62d 100644
 +    pimpl->profile_learning = pimpl->profile != nullptr;
 +}
 diff --git a/src/llama-moe-cache.h b/src/llama-moe-cache.h
-index 93d155f79..209366c7e 100644
+index c3a07e46e2d584b63fce931aaf196d471b41319e..62b88e05012caea3324794f6be16f436b977cd04 100644
 --- a/src/llama-moe-cache.h
 +++ b/src/llama-moe-cache.h
 @@ -55,7 +55,8 @@ public:
@@ -451,7 +460,7 @@ index 93d155f79..209366c7e 100644
      // true if some experts are in a CPU buffer that is not host memory: they can only be read from the cache
 diff --git a/src/llama-moe-profile.h b/src/llama-moe-profile.h
 new file mode 100644
-index 000000000..6b4828ce8
+index 0000000000000000000000000000000000000000..6b4828ce83840c713a4a157eaa476e716a2ee671
 --- /dev/null
 +++ b/src/llama-moe-profile.h
 @@ -0,0 +1,206 @@
@@ -662,10 +671,10 @@ index 000000000..6b4828ce8
 +    bool dirty = false;
 +};
 diff --git a/tools/server/server-context.cpp b/tools/server/server-context.cpp
-index 224986edb..5b3d0aed8 100644
+index e5cd9f2f06bc555c36c3706eb27b08b86fad0092..0ee121fb5fe6a025c805079e58d2f260d2c6e464 100644
 --- a/tools/server/server-context.cpp
 +++ b/tools/server/server-context.cpp
-@@ -1269,6 +1269,12 @@ private:
+@@ -1335,6 +1335,12 @@ private:
          params_base.n_outputs_max = output_limits.total;
          params_base.n_outputs_max_per_seq = output_limits.per_seq;
  
@@ -678,7 +687,7 @@ index 224986edb..5b3d0aed8 100644
          const bool has_mmproj = !params.mmproj.path.empty();
          const bool has_draft = params.speculative.has_dft();
          const bool spec_mtp = std::find(params_base.speculative.types.begin(),
-@@ -1709,8 +1715,12 @@ private:
+@@ -1821,8 +1827,12 @@ private:
          // propagate new defaults back to caller
          params = params_base;
  

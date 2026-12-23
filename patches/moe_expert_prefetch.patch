@@ -1,8 +1,8 @@
 diff --git a/src/llama-context.cpp b/src/llama-context.cpp
-index b0d4b09ce..32aa5bd6c 100644
+index 30b6d1ecf33c74de509481396b2ef929b255b224..fe24a3c38b0ba61f11b94dc3c2bef692092fcd5a 100644
 --- a/src/llama-context.cpp
 +++ b/src/llama-context.cpp
-@@ -3512,6 +3512,19 @@ bool llama_context::sched_copy_experts(ggml_backend_t backend, const ggml_tensor
+@@ -3610,6 +3610,19 @@ bool llama_context::sched_copy_experts(ggml_backend_t backend, const ggml_tensor
          st.ids = ids;
      }
  
@@ -23,7 +23,7 @@ index b0d4b09ce..32aa5bd6c 100644
      for (int64_t first = 0; first < n_expert; ) {
          if (!st.used[first]) {
 diff --git a/src/llama-moe-cache.cpp b/src/llama-moe-cache.cpp
-index dfa050493..5fa1245db 100644
+index 20d6ce0138196af4979722c293c39ed9884daa0a..2e17a457163b1e6ade6da1e32a8a11139e6ce30c 100644
 --- a/src/llama-moe-cache.cpp
 +++ b/src/llama-moe-cache.cpp
 @@ -6,6 +6,7 @@
@@ -32,9 +32,9 @@ index dfa050493..5fa1245db 100644
  #include "llama-model.h"
 +#include "llama-mmap.h"
  
+ #include "ggml.h"
  #include "ggml-cpp.h"
- #include "ggml-cpu.h"
-@@ -2516,6 +2517,17 @@ struct llama_moe_cache::impl {
+@@ -2524,6 +2525,17 @@ struct llama_moe_cache::impl {
              }
          }
  
